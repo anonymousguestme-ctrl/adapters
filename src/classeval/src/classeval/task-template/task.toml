@@ -1,0 +1,23 @@
+version = "1.0"
+
+[task]
+name = "{{task_name}}"
+authors = [{{authors}}]
+
+[metadata]
+category = "programming"
+difficulty = "medium"
+tags = ["python", "class-level", "classeval"]
+
+[agent]
+timeout_sec = 600.0
+
+[verifier]
+timeout_sec = 180.0
+
+[environment]
+build_timeout_sec = 1200.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+allow_internet = false
