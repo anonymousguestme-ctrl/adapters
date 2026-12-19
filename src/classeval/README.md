@@ -51,12 +51,13 @@ classeval-<id>/
 │   ├── requirements.txt
 │   ├── install_nltk_data.py
 │   ├── nltk_resources.json
-│   ├── DATA_LICENSE.txt
 │   └── solution.py             # original skeleton only
 ├── solution/
 │   ├── solve.sh
 │   └── solution.py             # original reference, mounted for oracle only
 └── tests/
+    ├── Dockerfile              # isolated verifier build
+    ├── DATA_LICENSE.txt
     ├── test.sh
     ├── grade.py
     ├── task_data.json
@@ -175,16 +176,30 @@ recorded environment. Four NLTK resources are installed at image-build time;
 runtime evaluation is offline. The verifier runs as an ordinary user (the
 `nobody` account when launched as root), so upstream read-only file assertions
 retain their meaning. Both parity sides must use the same privilege policy.
+The revised task runs verification in a separate, offline image; Harbor
+transfers only the submitted `/app/solution.py`. Both images pin the
+same Python base manifest and use identical grader dependency pins.
+Generated tasks keep attribution in `NOTICE.md` and the verifier's
+`tests/DATA_LICENSE.txt`, not in the agent image. A wrong or absent answer
+writes a zero reward; verifier setup or input failures exit with no reward.
 
 The local authoring run uses Harbor 0.26.0 and adapter-contract checkout
 `7b4df9deb2381ae32f26e6cebec06aaa2975dc56`. Local upstream probes are
-separate from Harbor container Oracle evidence. Final local Harbor container
+separate from Harbor container Oracle evidence. Historical (before verifier separation) local Harbor container
 Oracle: **94/94 passed, 0 exceptions, 2,102 original tests**. Final nop negative
 control: **2/2 starters scored 0, 0 exceptions**. An earlier root-privileged
 attempt scored 93/94 because root bypassed the read-only-file assertions in task
 50; it is retained separately. The final complete regression uses ordinary-user
 grading for every task. These results establish reference/verifier execution,
 not agent parity. See the accompanying delivery report for raw job paths.
+
+For the verifier-isolation revision, the grading entry point was retested
+outside Harbor with pinned Python 3.11.13 and the exact runtime dependencies:
+94/94 reference solutions passed (2,102 original tests), and both unchanged
+skeleton controls scored zero. The eight adapter regression tests passed,
+including missing verifier inputs leaving no reward. Harbor 0.26.0 accepted
+the separate-verifier configuration for all 94 generated tasks. End-to-end
+Docker validation of artifact transfer and network isolation remains pending.
 
 ## Installation / Prerequisites
 

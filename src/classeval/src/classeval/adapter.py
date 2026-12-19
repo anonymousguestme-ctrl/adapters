@@ -112,7 +112,9 @@ class ClassEvalAdapter:
                 task = Path(staging) / name
                 shutil.copytree(self.template, task)
                 (task / "environment/solution.py").write_text(row["skeleton"] + "\n")
-                (task / "environment/DATA_LICENSE.txt").write_text(NOTICE)
+                (task / "tests/DATA_LICENSE.txt").write_text(NOTICE)
+                for dependency in ("requirements.txt", "install_nltk_data.py", "nltk_resources.json"):
+                    shutil.copyfile(task / "environment" / dependency, task / "tests" / dependency)
                 (task / "solution/solution.py").write_text(row["solution_code"] + "\n")
                 (task / "tests/test_code.txt").write_text(row["test"])
                 metadata = {k: row[k] for k in ("task_id", "class_name", "test_classes", "import_statement")}
