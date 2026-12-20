@@ -1,3 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-cp /solution/solution.py /app/solution.py
+if [ -f /solution/offline_oracle.py ]; then
+    cp /solution/offline_oracle.py /app/solution.py
+else
+    cp /solution/solution.py /app/solution.py
+fi

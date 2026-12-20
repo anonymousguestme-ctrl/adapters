@@ -26,11 +26,11 @@ rights. Confirm Harbor's acceptance of that data license before publication.
 - The default `verified` split excludes six documented upstream problem tasks,
   producing 94 tasks. `--split parity` currently selects the same 94 tasks.
 - Preserves original skeletons, assertions, reference implementations and test
-  class lists. Executes the pinned upstream `AutoTest` code for preprocessing,
+  class lists. Executes the pinned upstream `AutoTest` code for
   five-second test-class timeouts and success classification.
 - Reward is binary class-level pass@1: every upstream-declared test class must
-  be successful, including nonzero tests. Original preprocessing adds imports
-  and static-method decorators exactly as on the upstream side.
+  be successful, including nonzero tests. Upstream-provided imports are available; a submitted
+  Python module is compiled without rewriting its source.
 - Keeps references and tests outside the agent build context. The agent sees
   only the skeleton, instructions and environment dependencies.
 - Downloads only five checksum-pinned upstream files when no local checkout is
@@ -116,8 +116,10 @@ final-review validator correctly reports this as incomplete evidence.
 | Pending approval | Pending approval | Class-level pass@1 | 0 | Proposed: 94 | Not run | Not run |
 
 Original scoring reproduction uses the pinned upstream
-`classeval_evaluation/test_pipeline.py`. The adapter applies that same
-preprocessing and assertions; `scripts/score_original.py` scores saved
+`classeval_evaluation/test_pipeline.py`. The file verifier uses the same upstream assertions and success criteria,
+but does not apply chat-output extraction or implicit decorator rewriting to
+an already-saved Python file. For the live-agent comparison, both sides must
+use this same file handling; `scripts/score_original.py` scores saved
 upstream-format predictions without modifying the upstream checkout.
 
 Saved-prediction scoring reproduction (this does not run an agent or constitute
@@ -176,6 +178,10 @@ recorded environment. Four NLTK resources are installed at image-build time;
 runtime evaluation is offline. The verifier runs as an ordinary user (the
 `nobody` account when launched as root), so upstream read-only file assertions
 retain their meaning. Both parity sides must use the same privilege policy.
+The unmodified ClassEval_52 reference is retained; its Oracle-only input
+drops the three download calls that upstream chat extraction previously
+removed, using the same resources already bundled in the offline image.
+Submitted files do not go through this Oracle preparation.
 The revised task runs verification in a separate, offline image; Harbor
 transfers only the submitted `/app/solution.py`. Both images pin the
 same Python base manifest and use identical grader dependency pins.
@@ -213,6 +219,16 @@ Docker validation of artifact transfer and network isolation remains pending.
 The converter has no third-party runtime dependencies. The task environment
 installs only pinned evaluation dependencies; no GPU or inference stack is
 required.
+
+From the adapter directory, run the regression tests with:
+
+```bash
+uv run --locked python -m unittest discover -s tests -v
+```
+
+The default test run fetches and checksum-verifies the pinned upstream inputs
+on first use, then reuses the cache. An existing verified checkout can be
+selected with `CLASSEVAL_UPSTREAM`; it is not required.
 
 ## Troubleshooting
 

@@ -1,4 +1,4 @@
-"""Use unmodified upstream ClassEval preprocessing, tests and success criteria."""
+"""Grade a submitted Python file with upstream ClassEval tests and success criteria."""
 from __future__ import annotations
 
 import argparse
@@ -35,8 +35,8 @@ def grade(candidate: Path, tests_dir: Path, output_dir: Path) -> dict:
 
     result = {"reward": 0, "test_classes": {}, "kind": "ClassEval class-level pass@1"}
     try:
-        answer = candidate.read_text(encoding="utf-8")
-    except (FileNotFoundError, IsADirectoryError, UnicodeDecodeError):
+        answer = candidate.read_bytes()
+    except (FileNotFoundError, IsADirectoryError):
         result["candidate_status"] = "missing_or_invalid"
     else:
         # Open the log before upstream's exception-catching test runner.
@@ -44,7 +44,13 @@ def grade(candidate: Path, tests_dir: Path, output_dir: Path) -> dict:
         with log_path.open("a", encoding="utf-8"):
             pass
         auto = test_pipeline.AutoTest.__new__(test_pipeline.AutoTest)
-        code = imports + "\n" + auto.add_static_statement(auto.extract_code(answer, "candidate"))
+        # This is a source file, not a chat transcript. Compile it as its
+        # own module body so its docstring and future imports keep their
+        # semantics despite the upstream imports and appended test code.
+        code = imports + "\n" + (
+            f"exec(compile({answer!r}, {str(candidate)!r}, 'exec', "
+            "dont_inherit=True), globals())"
+        )
         old_log_output = test_pipeline.PathUtil.__dict__["log_output_data"]
         test_pipeline.PathUtil.log_output_data = staticmethod(lambda *_: str(log_path))
         try:

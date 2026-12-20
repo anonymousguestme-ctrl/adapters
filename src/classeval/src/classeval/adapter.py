@@ -116,6 +116,20 @@ class ClassEvalAdapter:
                 for dependency in ("requirements.txt", "install_nltk_data.py", "nltk_resources.json"):
                     shutil.copyfile(task / "environment" / dependency, task / "tests" / dependency)
                 (task / "solution/solution.py").write_text(row["solution_code"] + "\n")
+                if row["task_id"] == "ClassEval_52":
+                    # Upstream chat extraction stripped this reference-only
+                    # download preamble. The pinned image already bundles all
+                    # three resources; keep the raw reference and derive an
+                    # offline Oracle input without changing candidate scoring.
+                    preamble = (
+                        "nltk.download('averaged_perceptron_tagger')\n"
+                        "nltk.download('punkt')\n"
+                        "nltk.download('wordnet')\n"
+                    )
+                    if row["solution_code"].count(preamble) != 1:
+                        raise ValueError("Unexpected ClassEval_52 reference preamble")
+                    offline = row["solution_code"].replace(preamble, "", 1)
+                    (task / "solution/offline_oracle.py").write_text(offline + "\n")
                 (task / "tests/test_code.txt").write_text(row["test"])
                 metadata = {k: row[k] for k in ("task_id", "class_name", "test_classes", "import_statement")}
                 (task / "tests/task_data.json").write_text(json.dumps(metadata, indent=2))

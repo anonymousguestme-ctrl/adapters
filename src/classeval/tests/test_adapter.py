@@ -11,7 +11,8 @@ import unittest
 
 from classeval.adapter import ClassEvalAdapter, FILES, checked_bytes, get_upstream
 
-ROOT = Path(os.environ["CLASSEVAL_UPSTREAM"]).resolve()
+UPSTREAM_OVERRIDE = os.environ.get("CLASSEVAL_UPSTREAM")
+ROOT = get_upstream(Path(UPSTREAM_OVERRIDE) if UPSTREAM_OVERRIDE else None)
 RUNTIME = os.environ.get("CLASSEVAL_RUNTIME",sys.executable)
 
 class AdapterTests(unittest.TestCase):
@@ -101,6 +102,43 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(result["reward"],expected,(label,process.stderr,result))
             self.assertEqual(process.returncode,0)
             self.assertEqual(int((output/"reward.txt").read_text()),expected)
+
+    def test_offline_oracle_retains_original_reference(self):
+        self.generate(task_ids=["ClassEval_52"])
+        solution = self.output / "classeval-52" / "solution"
+        raw = (solution / "solution.py").read_text()
+        prepared = (solution / "offline_oracle.py").read_text()
+        self.assertEqual(
+            [line for line in raw.splitlines() if not line.startswith("nltk.download(")],
+            prepared.splitlines(),
+        )
+        self.assertEqual(raw.count("nltk.download("), 3)
+
+    def test_valid_module_source_is_kept_intact(self):
+        self.generate(task_ids=["ClassEval_1"])
+        task = self.output / "classeval-1"
+        original = (task / "solution/solution.py").read_text()
+        prefix = (
+            '"""Documentation with a fenced example.\n'
+            '```python\nexample = 1\n```\n"""\n'
+            'from __future__ import annotations\n'
+            'from typing import (\n    List,\n)\n'
+            '_BASES = [object]\n'
+            'def _base() -> List[type]:\n    return _BASES\n\n'
+        )
+        self.assertIn("class AreaCalculator:", original)
+        candidate = self.output / "complete.py"
+        candidate.write_text(prefix + original.replace(
+            "class AreaCalculator:", "class AreaCalculator(*_base()):", 1
+        ))
+        output = self.output / "complete-grade"
+        process = subprocess.run(
+            [RUNTIME, str(task / "tests/grade.py"), "--candidate", str(candidate),
+             "--tests-dir", str(task / "tests"), "--output-dir", str(output)],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(process.returncode, 0, process.stderr)
+        self.assertEqual((output / "reward.txt").read_text(), "1\n")
 
     def test_verifier_failures_do_not_write_reward(self):
         for file in ("task_data.json", "test_code.txt", "upstream/test_pipeline.py"):
