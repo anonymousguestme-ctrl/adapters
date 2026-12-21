@@ -48,7 +48,9 @@ class AdapterTests(unittest.TestCase):
         self.assertNotIn("COPY solution.py", verifier_image)
         for name in ("requirements.txt", "install_nltk_data.py", "nltk_resources.json"):
             self.assertEqual((task/"tests"/name).read_bytes(), (task/"environment"/name).read_bytes())
-        self.assertIn(row["skeleton"],(task/"instruction.md").read_text())
+        instruction=(task/"instruction.md").read_text()
+        self.assertIn(row["skeleton"],instruction)
+        self.assertIn("Only /app/solution.py is collected for grading",instruction)
 
     def test_wrong_task_ids_cannot_write_outside_dataset(self):
         with self.assertRaises(ValueError):
@@ -139,6 +141,58 @@ class AdapterTests(unittest.TestCase):
         )
         self.assertEqual(process.returncode, 0, process.stderr)
         self.assertEqual((output / "reward.txt").read_text(), "1\n")
+
+    def test_local_verification_selects_offline_oracle_only_when_present(self):
+        self.generate(task_ids=["ClassEval_1", "ClassEval_52"])
+        # Use a probe grader to test the CLI routing independently of NLTK.
+        for task in self.output.iterdir():
+            (task / "tests/grade.py").write_text(
+                "import json, sys\nfrom pathlib import Path\n"
+                "candidate = Path(sys.argv[2])\n"
+                "output = Path(sys.argv[6]) / 'details.json'\n"
+                "output.write_text(json.dumps(dict(reward=1, candidate=str(candidate))))\n"
+            )
+        for mode, expected in {
+            "oracle": ["solution/solution.py", "solution/offline_oracle.py"],
+            "starter": ["environment/solution.py", "environment/solution.py"],
+        }.items():
+            output = self.output.parent / mode
+            proc = subprocess.run(
+                [sys.executable, "scripts/verify_generated.py", "--dataset", str(self.output),
+                 "--output", str(output), "--candidate", mode],
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            results = json.loads((output / "summary.json").read_text())["results"]
+            self.assertEqual(
+                [str(Path(row["candidate"]).relative_to((self.output / row["task"]).resolve())) for row in results],
+                expected,
+            )
+
+    def test_rescoring_requires_file_contents_and_preserves_docstring_fences(self):
+        self.generate(task_ids=["ClassEval_1"])
+        answer = (self.output / "classeval-1/solution/solution.py").read_text()
+        predictions = self.output.parent / "predictions.json"
+        for mode, source in {
+            "file": '\x22\x22\x22Example:\n```python\nvalue = 1\n```\n\x22\x22\x22\n' + answer,
+            "chat": "```python\n" + answer + "\n```",
+        }.items():
+            output = self.output.parent / mode
+            predictions.write_text(json.dumps([{"task_id": "ClassEval_1", "predict": [source]}]))
+            proc = subprocess.run(
+                [sys.executable, "scripts/score_original.py", "--predictions", str(predictions),
+                 "--upstream-dir", str(ROOT), "--output-dir", str(output), "--python", RUNTIME],
+                capture_output=True, text=True, timeout=30,
+            )
+            if mode == "chat":
+                self.assertEqual(proc.returncode, 2, proc.stderr)
+                self.assertIn("not a Markdown-fenced chat response", proc.stderr)
+                self.assertFalse(output.exists())
+            else:
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                summary = json.loads((output / "summary.json").read_text())
+                self.assertEqual(summary["class_pass_at_1"], 1)
+                self.assertFalse(summary["original_agent_run"])
 
     def test_verifier_failures_do_not_write_reward(self):
         for file in ("task_data.json", "test_code.txt", "upstream/test_pipeline.py"):

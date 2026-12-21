@@ -25,6 +25,10 @@ def main():
         destination = output/task.name
         destination.mkdir(exist_ok=True)
         candidate = task/("solution" if args.candidate == "oracle" else "environment")/"solution.py"
+        if args.candidate == "oracle":
+            offline = candidate.with_name("offline_oracle.py")
+            if offline.is_file():
+                candidate = offline
         command = [args.python, str(task/"tests/grade.py"), "--candidate", str(candidate), "--tests-dir", str(task/"tests"), "--output-dir", str(destination)]
         try:
             process = subprocess.run(command,capture_output=True,text=True,timeout=180,env=dict(os.environ,OPENBLAS_NUM_THREADS="1"))

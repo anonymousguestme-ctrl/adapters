@@ -119,8 +119,11 @@ Original scoring reproduction uses the pinned upstream
 `classeval_evaluation/test_pipeline.py`. The file verifier uses the same upstream assertions and success criteria,
 but does not apply chat-output extraction or implicit decorator rewriting to
 an already-saved Python file. For the live-agent comparison, both sides must
-use this same file handling; `scripts/score_original.py` scores saved
-upstream-format predictions without modifying the upstream checkout.
+use this same file handling. `scripts/score_original.py` accepts the upstream
+JSON schema, but each `predict[0]` must contain the contents of a single Python
+submission file, not a raw chat completion or Markdown-wrapped answer. Do not
+use it to reproduce chat evaluation; use the pinned upstream chat evaluator
+for that. The scorer does not modify the upstream checkout.
 
 Saved-prediction scoring reproduction (this does not run an agent or constitute
 an original-side parity experiment):
@@ -141,7 +144,8 @@ Original-side agent integration is Scenario 2: the original project has LLM
 generation scripts, but no native Codex/Claude-Code agent runner. Before parity,
 add the selected, pinned CLI agent to an upstream fork and match its prompt,
 tools, installation, working directory, network policy, timeout and budget with
-the Harbor side. Apply the file-output instruction on both sides.
+the Harbor side. Tell the agent on both sides that only the self-contained
+`/app/solution.py` is graded and that any added helpers must live in that file.
 
 Proposed execution, subject to team approval: sanity on 5–10 identical tasks on
 both sides, then one full 94-task run on each side, then expand symmetrically to
