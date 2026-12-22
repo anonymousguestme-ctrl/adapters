@@ -89,6 +89,7 @@ From `src/classeval/`:
 
 ```bash
 uv sync --locked
+uv run --locked pytest -q
 uv run classeval --output-dir ../../datasets/classeval
 # Offline generation using a checkout at the pinned commit:
 uv run classeval --upstream-dir /path/to/ClassEval --output-dir ../../datasets/classeval
@@ -209,7 +210,16 @@ outside Harbor with pinned Python 3.11.13 and the exact runtime dependencies:
 skeleton controls scored zero. The eight adapter regression tests passed,
 including missing verifier inputs leaving no reward. Harbor 0.26.0 accepted
 the separate-verifier configuration for all 94 generated tasks. End-to-end
-Docker validation of artifact transfer and network isolation remains pending.
+A subsequent Docker run with the separate-verifier configuration at
+`d3a8fafd17da456a16f2d32ed548d5ff4f6ae98a` (December 20, 2026) completed
+**94/94 reference tasks with reward 1.0**, executing 2,102 upstream tests
+with zero runtime exceptions or retries in 18m 47s. A separate ClassEval_1
+nop control scored zero. See [validation](validation/README.md#december-20-separate-verifier-docker-regression)
+for the run details. This establishes reference execution and artifact transfer
+with the configured offline verifier, not an adversarial isolation test or model parity.
+The prompt and local verification/score scripts were clarified in the later
+`ff42637` revision; those changes were checked with 12 local tests rather
+than attributed to the earlier Docker run.
 
 ## Installation / Prerequisites
 
