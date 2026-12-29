@@ -129,7 +129,7 @@ range-overlap criterion. Paired-run MSE is 0.004115 (fraction scale);
 26/27 task-level paired outcomes agree. This is a small predeclared subset,
 not an equivalence claim for all 94 tasks. See [per-trial score and hash evidence](validation/parity-results-2026-12-29.json)
 and [parity experiment metadata](parity_experiment.json). Dataset/parity
-upload URLs and formal review remain pending.
+upload URLs and formal review remain pending. A [temporary public redacted results mirror](https://huggingface.co/datasets/adeleinwonderland/classeval-parity-experiments/tree/65fc3649c5130e40ffd2e547a95b9d9f1df553a8) is available for review; it is not a canonical Hugging Face parity PR. The official repository rejected the submission with HTTP 422 because its file count exceeded the limit.
 
 Original scoring reproduction uses the pinned upstream
 `classeval_evaluation/test_pipeline.py`. The file verifier uses the same upstream assertions and success criteria,

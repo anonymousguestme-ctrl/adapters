@@ -173,3 +173,5 @@ are not distributed here. Actual provider charge is unavailable.
 
 Local raw artifacts are retained separately. Dataset and parity upload links
 and final maintainer acceptance remain pending.
+
+- [Temporary public mirror of sanitized evidence, pinned revision](https://huggingface.co/datasets/adeleinwonderland/classeval-parity-experiments/tree/65fc3649c5130e40ffd2e547a95b9d9f1df553a8). All 18 files were independently downloaded and verified against their local SHA-256 hashes. This is not the canonical parity PR or raw trajectory upload. The official target rejected upload because it exceeded the file-count limit.
