@@ -1,11 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 mkdir -p /logs/verifier
-rm -f /logs/verifier/reward.txt
-if [ "$(id -u)" -eq 0 ]; then
-    # Upstream tests expect chmod-read-only files to reject writes.
-    # Root bypasses those permissions; evaluate under an ordinary account.
-    chown nobody:nogroup /logs/verifier
-    exec su -s /bin/sh nobody -c 'python /tests/grade.py --candidate /app/solution.py --tests-dir /tests --output-dir /logs/verifier'
+if [ "$(id -u)" -ne 0 ]; then
+    echo "ClassEval verifier must start with a trusted root controller" >&2
+    exit 1
 fi
-python /tests/grade.py --candidate /app/solution.py --tests-dir /tests --output-dir /logs/verifier
+# The controller writes the final result; the Python code drops privileges
+# before running contestant code. Do not let the worker write canonical logs.
+chown root:root /logs/verifier
+chmod 0755 /logs/verifier
+rm -f /logs/verifier/reward.txt /logs/verifier/details.json /logs/verifier/unittest.log
+exec python /tests/grade.py --candidate /app/solution.py --tests-dir /tests --output-dir /logs/verifier

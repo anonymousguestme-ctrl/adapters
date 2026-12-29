@@ -29,7 +29,7 @@
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],
         "parity_costs": "$0",
-        "notes": "Local prototype, claim and license acceptance pending; parity not run and dataset not registered. Six documented upstream-problem tasks excluded; full diagnostic split can generate all 100."
+        "notes": "Working contribution; license acceptance and registry publication pending. Parity not run (draft nine-task split pending approval). Six documented upstream-problem tasks excluded; full diagnostic split can generate all 100. Known prompt/test discrepancies are documented; default 94-task split unchanged."
       }
     ]
   }

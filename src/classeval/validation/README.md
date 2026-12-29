@@ -60,3 +60,86 @@ For the historical November run and its initial publication only, the 23 adapter
 | `verified-94-nonroot/result.json` | `f64fa3c58ffb28b94766a64e144c98028cb8c4b4dbda082f0ab77e150ceebdac` |
 | `starter-2-nonroot/result.json` | `432e86b6f039910815152e90797fdb11bbe6b9b9977fc21bbc2fb1b9d0467d44` |
 | `adapter-source-manifest.json` | `fdb18d245358d60547a8991724e2dda4e91fcd280144e68859a136d034dd39f1` |
+
+## December 29 verifier hardening and parity preparation (no model calls)
+
+These local results were produced on the existing macOS ARM64 Docker machine
+(Docker 29.10.2, Harbor 0.26.0) from a fresh checkout of reviewed commit
+`9b75706189ad7f438a7b75c6a31c67004c2ae5c2` with the December 29 changes.
+The 94 verified/100 full definitions and upstream source revision remain
+unchanged; the nine-task parity sample is a proposed, unapproved subset.
+
+| Check | Observed result |
+|---|---|
+| Locked pytest / unittest | 23/23 passed in both entry points |
+| Contract validator | 30 checks passed; parity-not-run JSON structure error and resulting metadata mismatch warning remain |
+| Four-task Harbor Docker Oracle (1, 35, 50, 52) | 4/4 reward 1; 79 original tests, zero exceptions, 48 s |
+| Harbor Docker nop (1, 52) | 2/2 reward 0; zero exceptions, 34 s |
+| Docker controller regression | 5/5 cases passed: mode-600 reference = 1; worker exit, direct reward-file write attempt and blank = 0; malformed trusted metadata = no reward/nonzero verifier |
+| Original-side Docker reference rescoring | 9/9 of proposed parity tasks; reference-only (52 uses existing Oracle-only offline preparation), no agent generation |
+| Independent original/Harbor input preflight | SHA-256 matches for all 9 prompts, starter files, Dockerfiles, and dependency inputs |
+| Draft agent-only bridge nop smoke | Independent ClassEval_12 starter artifact obtained with verifier disabled; verified SHA-256 handoff to standalone original Docker scorer, reward 0 |
+| Paid/model inference | None |
+
+Hardening uses a root controller that launches the candidate/test process with
+ordinary Docker user privileges and validates its result before writing
+canonical reward. The contestant and upstream unittest code still share a
+worker process; these are targeted regression controls, not a claim of complete
+adversarial security. Original scoring is staged directly from pinned upstream
+JSON and test pipeline without invoking Harbor task generation. The bridge
+only demonstrates independent file-artifact collection and scoring feasibility;
+whether it is accepted as the original-side agent launcher and the exact model,
+agent settings and task scope remain subject to maintainer approval.
+
+Reproduction from the adapter directory (paths must be distinct/new):
+
+```sh
+export CLASSEVAL_UPSTREAM=/path/to/ClassEval
+uv run --locked pytest -q
+uv run --locked python -m unittest discover -s tests -q
+PYTHONPATH=src uv run python scripts/test_controller_docker.py \
+  --upstream-dir "$CLASSEVAL_UPSTREAM" --output /path/to/controller-regression
+PYTHONPATH=src uv run python scripts/prepare_parity.py \
+  --upstream-dir "$CLASSEVAL_UPSTREAM" --output /path/to/parity-preflight
+```
+
+Local artifact SHA-256 values:
+
+| Evidence | SHA-256 |
+|---|---|
+| Four-task Harbor Oracle job result | `b1d51fcfc03b27efddba0d0c49708d3d8e5c1065f1ae12ae329435103ea61d22` |
+| Two-task Harbor nop job result | `20d2e7c002c54bb1fb14c5f6c8fa7d8d9f5a22b5e41242d95e3291055e7b95eb` |
+| Docker controller five-control summary | `159f29ef9ddb1345394b74e3ae45c9d6ccdc833240a92ee9989f3c3c301d3073` |
+| Original-side nine-reference summary | `38716a6408476765f4c0f97f5b5a16f9a109a73e4abb8ebb6f702e584db36f6a` |
+| Draft parity bridge input manifest | `4ade9b1740f499833178532001e665a0d0d8c56db0f7f1bb1fe32d396593bd4a` |
+| Original bridge nop artifact manifest | `bd62162c97da16b27c3b24e18b2964db8869a7238d08be2f6531cd812f0ca212` |
+| Original bridge nop verified-score summary | `3ba092efd360f64ed59d7438d41a89b97082b31dabc6f5adf450f6f7c21901e2` |
+
+These runs were not formal model parity and are not uploaded as parity evidence.
+
+### Full hardened-verifier Oracle, December 29
+
+The full 94-task verified split subsequently completed under Harbor 0.26.0
+with two concurrent Docker trials. All generated grader, test entrypoint and
+verifier Dockerfile sources were compared byte for byte against the current
+template.
+
+| Check | Result |
+|---|---|
+| Start / finish (UTC+08:00) | 2026-12-29 10:44:51 / 10:59:14 |
+| Completed / reward 1.0 | **94/94 (mean 1.000)** |
+| Original unit tests executed | 2,102 |
+| Runtime exceptions / retries | 0 / 0 |
+| Recorded timeout classes | None |
+| Elapsed | 14m 23s |
+| Model inference | None |
+
+All 94 individual verifier details were checked. Job result SHA-256:
+`3e11cc5679ceaafc30bc35c19c73cc798f0a58251a2551e6ef2e631ae5f16d1c`.
+The executed `grade.py` source SHA-256 is
+`519f47b32c1134c1afa029a38c83ee236740550fc81f54cac57efe0f599db89e`.
+
+This is new Oracle/reference evidence after the controller hardening. It
+does not demonstrate live model parity. The latter remains pending
+maintainer confirmation of the original-side launcher, sample and model/API
+configuration.

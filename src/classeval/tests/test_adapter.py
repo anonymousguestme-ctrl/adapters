@@ -51,6 +51,116 @@ class AdapterTests(unittest.TestCase):
         instruction=(task/"instruction.md").read_text()
         self.assertIn(row["skeleton"],instruction)
         self.assertIn("Only /app/solution.py is collected for grading",instruction)
+        self.assertNotIn("ClassEval skeleton", instruction)
+
+    def test_verified_and_draft_parity_splits(self):
+        self.assertEqual(len(ClassEvalAdapter(self.output, upstream_dir=ROOT).selected_rows()), 94)
+        self.assertEqual(len(ClassEvalAdapter(self.output, upstream_dir=ROOT, split="full").selected_rows()), 100)
+        expected = ["classeval-" + str(i) for i in (12, 52, 55, 70, 75, 77, 90, 94, 95)]
+        self.assertEqual(self.generate(split="parity"), expected)
+
+    def test_switching_split_rejects_stale_tasks_even_with_overwrite(self):
+        self.generate(task_ids=["ClassEval_1", "ClassEval_17"], split="full")
+        marker = self.output / "classeval-17" / "marker"
+        marker.write_text("keep")
+        with self.assertRaisesRegex(FileExistsError, "outside this selection"):
+            self.generate(task_ids=["ClassEval_1"], overwrite=True)
+        self.assertEqual(marker.read_text(), "keep")
+
+    def test_draft_sample_reproduces_predeclared_quantile_selection(self):
+        from classeval.adapter import PARITY_IDS
+        caveats = {23,25,38,43,49,53,61,62,66,74,89,92,
+                   18,39,44,46,57,67,81,82,96,40,5,22,35}
+        pool = [r for r in ClassEvalAdapter(self.output, upstream_dir=ROOT).selected_rows()
+                if int(r["task_id"].split("_")[-1]) not in caveats]
+        pool.sort(key=lambda r:(len(r["test_classes"]), len(r["skeleton"]), int(r["task_id"].split("_")[-1])))
+        self.assertEqual(len(pool), 69)
+        self.assertEqual({pool[(2*i+1)*len(pool)//18]["task_id"] for i in range(9)}, PARITY_IDS)
+
+    def test_parity_preflight_independent_inputs_match_without_model_calls(self):
+        output = self.output.parent / "preflight"
+        proc = subprocess.run(
+            [sys.executable, "scripts/prepare_parity.py", "--upstream-dir", str(ROOT),
+             "--output", str(output), "--agent-only-bridge"], capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        manifest = json.loads((output/"manifest.json").read_text())
+        self.assertEqual(manifest["task_count"], 9)
+        self.assertEqual(manifest["planned_attempts"], 54)
+        self.assertFalse(manifest["model_inference"])
+        self.assertFalse(manifest["maintainer_approval"])
+        self.assertTrue(manifest["draft_agent_only_bridge"])
+        for bridge in (output/"original-agent-bridge").iterdir():
+            self.assertEqual({p.name for p in bridge.iterdir()}, {"task.toml","instruction.md","environment"})
+            self.assertEqual((bridge/"task.toml").read_bytes(), (output/"harbor"/bridge.name/"task.toml").read_bytes())
+        for task in (output/"original").iterdir():
+            self.assertEqual({p.name for p in task.iterdir()}, {"instruction.md","environment"})
+            self.assertEqual((task/"environment/solution.py").read_bytes(),
+                             (output/"harbor"/task.name/"environment/solution.py").read_bytes())
+
+    def test_parity_score_comparison_checks_complete_samples_and_sem(self):
+        import importlib.util
+        from classeval.adapter import PARITY_IDS
+        spec = importlib.util.spec_from_file_location("compare_parity", Path("scripts/compare_parity.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        records = [{"task_id": task, "reward": 1} for task in PARITY_IDS]
+        self.assertEqual(module.score_set(records), 1.0)
+        with self.assertRaises(ValueError):
+            module.score_set(records[:-1])
+        result = module.compare([0.5, 0.75, 1.0], [0.5, 0.5, 0.75])
+        self.assertAlmostEqual(result["original_sample_sem"], 0.25/(3**0.5))
+        self.assertTrue(result["run_ranges_overlap"])
+        self.assertFalse(result["formal_parity_verified"])
+
+    def test_collect_original_predictions_requires_independent_complete_artifacts(self):
+        job=self.output.parent/"job"
+        trial=job/"classeval-12__test"
+        artifacts=trial/"artifacts/app"
+        artifacts.mkdir(parents=True)
+        artifact=artifacts/"solution.py"
+        artifact.write_text("class BlackjackGame: pass\n")
+        (artifacts.parent/"manifest.json").write_text(json.dumps([
+            {"source":"/app/solution.py", "status":"ok"}
+        ]))
+        result={"task_name":"fudanselab/classeval-12","id":"synthetic-trial",
+                "agent_info":{"name":"nop","version":"1.0.0"},
+                "exception_info":None,"verifier_result":None,
+                "config":{"agent":{"model_name":None},"verifier":{"disable":True}}}
+        (trial/"result.json").write_text(json.dumps(result))
+        for mode in ("ok","wrong_verifier","missing_artifact"):
+            output=self.output.parent/mode
+            if mode=="wrong_verifier":
+                result["config"]["verifier"]["disable"]=False
+                (trial/"result.json").write_text(json.dumps(result))
+            elif mode=="missing_artifact":
+                result["config"]["verifier"]["disable"]=True
+                (trial/"result.json").write_text(json.dumps(result))
+                artifact.unlink()
+            proc = subprocess.run(
+                [sys.executable, "scripts/collect_original_predictions.py", "--job", str(job),
+                 "--output", str(output), "--task-ids", "ClassEval_12", "--agent", "nop",
+                 "--agent-version", "1.0.0"], capture_output=True, text=True, timeout=30)
+            if mode=="ok":
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(json.loads((output/"predictions.json").read_text())[0]["task_id"],"ClassEval_12")
+            else:
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertFalse(output.exists())
+
+    def test_original_scorer_rejects_modified_generation_artifact(self):
+        predictions=self.output.parent/"predictions.json"
+        predictions.write_text(json.dumps([{"task_id":"ClassEval_1","predict":[""]}]))
+        manifest=self.output.parent/"manifest.json"
+        manifest.write_text(json.dumps({"kind":"independent-agent-only-file-artifact-collection",
+                                        "verifier_disabled":True,"tasks":{"ClassEval_1":{"solution_sha256":"wrong"}}}))
+        proc = subprocess.run(
+            [sys.executable,"scripts/score_original.py","--predictions",str(predictions),
+             "--generation-manifest",str(manifest),"--upstream-dir",str(ROOT),
+             "--task-ids","ClassEval_1","--output-dir",str(self.output)],
+            capture_output=True,text=True,timeout=30)
+        self.assertEqual(proc.returncode,2,proc.stderr)
+        self.assertIn("Generation artifact hash mismatch",proc.stderr)
+        self.assertFalse(self.output.exists())
 
     def test_wrong_task_ids_cannot_write_outside_dataset(self):
         with self.assertRaises(ValueError):
@@ -169,6 +279,20 @@ class AdapterTests(unittest.TestCase):
                 expected,
             )
 
+    def test_local_verification_does_not_turn_infra_failures_into_zero_rewards(self):
+        self.generate(task_ids=["ClassEval_1"])
+        (self.output/"classeval-1/tests/grade.py").write_text("raise RuntimeError('missing trusted input')")
+        output = self.output.parent/"failed-local"
+        proc = subprocess.run(
+            [sys.executable, "scripts/verify_generated.py", "--dataset", str(self.output),
+             "--output", str(output), "--candidate", "starter"],
+             capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        result = json.loads((output/"summary.json").read_text())
+        self.assertEqual(result["unscored"], 1)
+        self.assertIsNone(result["results"][0]["reward"])
+
     def test_rescoring_requires_file_contents_and_preserves_docstring_fences(self):
         self.generate(task_ids=["ClassEval_1"])
         answer = (self.output / "classeval-1/solution/solution.py").read_text()
@@ -181,7 +305,7 @@ class AdapterTests(unittest.TestCase):
             predictions.write_text(json.dumps([{"task_id": "ClassEval_1", "predict": [source]}]))
             proc = subprocess.run(
                 [sys.executable, "scripts/score_original.py", "--predictions", str(predictions),
-                 "--upstream-dir", str(ROOT), "--output-dir", str(output), "--python", RUNTIME],
+                 "--upstream-dir", str(ROOT), "--output-dir", str(output), "--backend", "trusted-local", "--python", RUNTIME, "--task-ids", "ClassEval_1"],
                 capture_output=True, text=True, timeout=30,
             )
             if mode == "chat":
@@ -193,6 +317,59 @@ class AdapterTests(unittest.TestCase):
                 summary = json.loads((output / "summary.json").read_text())
                 self.assertEqual(summary["class_pass_at_1"], 1)
                 self.assertFalse(summary["original_agent_run"])
+
+    def test_rescoring_rejects_incomplete_expected_set(self):
+        predictions = self.output.parent / "predictions.json"
+        predictions.write_text(json.dumps([{"task_id":"ClassEval_1", "predict":[""]}]))
+        output = self.output.parent / "incomplete"
+        proc = subprocess.run(
+            [sys.executable, "scripts/score_original.py", "--predictions", str(predictions),
+             "--upstream-dir", str(ROOT), "--output-dir", str(output), "--python", RUNTIME,
+             "--task-ids", "ClassEval_1", "ClassEval_2"],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("Prediction task set mismatch", proc.stderr)
+        self.assertIn("ClassEval_2", proc.stderr)
+        self.assertFalse(output.exists())
+
+    def test_worker_process_exit_does_not_look_like_infrastructure_failure(self):
+        self.generate(task_ids=["ClassEval_1"])
+        task = self.output / "classeval-1"
+        for returncode in (0, 23):
+            candidate = self.output.parent / f"exit-{returncode}.py"
+            candidate.write_text(f"import os; os._exit({returncode})")
+            output = self.output.parent / f"exit-{returncode}"
+            proc = subprocess.run(
+                [RUNTIME, str(task/"tests/grade.py"), "--candidate", str(candidate),
+                 "--tests-dir", str(task/"tests"), "--output-dir", str(output)],
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual((output/"reward.txt").read_text(), "0\n")
+            result = json.loads((output/"details.json").read_text())
+            self.assertIn(result["candidate_status"], {"worker_crash", "worker_no_valid_report"})
+
+    def test_upstream_timeout_is_distinguished_from_other_zero_test_outcomes(self):
+        self.generate(task_ids=["ClassEval_1"])
+        task = self.output / "classeval-1"
+        row_path = task/"tests/task_data.json"
+        row = json.loads(row_path.read_text())
+        row["test_classes"] = row["test_classes"][:1]
+        row_path.write_text(json.dumps(row))
+        candidate = self.output.parent/"slow.py"
+        candidate.write_text("import time; time.sleep(20)")
+        output = self.output.parent/"slow"
+        proc = subprocess.run(
+            [RUNTIME, str(task/"tests/grade.py"), "--candidate", str(candidate),
+             "--tests-dir", str(task/"tests"), "--output-dir", str(output)],
+            capture_output=True, text=True, timeout=40,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        result = json.loads((output/"details.json").read_text())
+        self.assertEqual(result["reward"], 0)
+        self.assertEqual(result["timeout_classes"], row["test_classes"])
+        self.assertEqual(result["tests_run"], 0)
 
     def test_verifier_failures_do_not_write_reward(self):
         for file in ("task_data.json", "test_code.txt", "upstream/test_pipeline.py"):

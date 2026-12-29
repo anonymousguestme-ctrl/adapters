@@ -18,6 +18,9 @@ FILES = {
     "LICENSE": "3898e13baf0cb8f383766a4e0ef8d9e0c9a55aa323dcc1eae9104081dc60ac0c",
     "README.md": "0fea08cb9eb4efed243628789f178166a6eb40efcefe897e0f0bd49352c38d1f",
 }
+# Draft representative parity experiment. This fixed subset must be approved
+# by the maintainers before any model calls. It never changes verified/full.
+PARITY_IDS = frozenset(f"ClassEval_{i}" for i in (12, 52, 55, 70, 75, 77, 90, 94, 95))
 AUTHORS = ["Xueying Du", "Mingwei Liu", "Kaixin Wang", "Hanlin Wang", "Junwei Liu", "Yixuan Chen", "Jiayi Feng", "Chaofeng Sha", "Xin Peng", "Yiling Lou"]
 NOTICE = f"""ClassEval data attribution
 Source: https://github.com/FudanSELab/ClassEval/tree/{REVISION}
@@ -78,16 +81,20 @@ class ClassEvalAdapter:
         self.split = split
         self.template = Path(__file__).parent / "task-template"
 
-    def run(self) -> list[str]:
+    def selected_rows(self) -> list[dict]:
         root = get_upstream(self.upstream_dir, self.cache_dir)
-        rows = json.loads((root / "data/ClassEval_data.json").read_text())
+        rows = json.loads((root / "data/ClassEval_data.json").read_text(encoding="utf-8"))
         if len(rows) != 100 or len({r["task_id"] for r in rows}) != 100:
             raise ValueError("Unexpected upstream ClassEval count or duplicate IDs")
-        exclusions = json.loads((Path(__file__).parent / "exclusions.json").read_text())
+        exclusions = json.loads((Path(__file__).parent / "exclusions.json").read_text(encoding="utf-8"))
         if self.split not in {"full", "verified", "parity"}:
             raise ValueError(f"Unknown split: {self.split}")
         if self.split != "full":
             rows = [r for r in rows if r["task_id"] not in exclusions]
+        if self.split == "parity":
+            rows = [r for r in rows if r["task_id"] in PARITY_IDS]
+            if {r["task_id"] for r in rows} != PARITY_IDS:
+                raise ValueError("Proposed parity IDs missing from verified tasks")
         if self.task_ids:
             requested = set(self.task_ids)
             available = {r["task_id"] for r in rows}
@@ -97,10 +104,23 @@ class ClassEvalAdapter:
         rows.sort(key=lambda r: int(r["task_id"].rsplit("_", 1)[1]))
         if self.limit is not None:
             rows = rows[:self.limit]
+        return rows
+
+    def run(self) -> list[str]:
+        root = get_upstream(self.upstream_dir, self.cache_dir)
+        rows = self.selected_rows()
         self.output_dir.mkdir(parents=True, exist_ok=True)
         names = [re.sub(r"[^a-z0-9]+", "-", row["task_id"].lower()).strip("-") for row in rows]
         if len(set(names)) != len(names):
             raise ValueError("Task IDs collide after normalization")
+        # Harbor evaluates every task folder under its dataset path. Refuse
+        # a mixed output (e.g. full -> verified), even with --overwrite.
+        stale = sorted(p.name for p in self.output_dir.iterdir()
+                       if p.name not in names and (p / "task.toml").is_file())
+        if stale:
+            raise FileExistsError(
+                f"Output contains tasks outside this selection: {stale}; choose a new output directory"
+            )
         destinations = [self.output_dir / name for name in names]
         for destination in destinations:
             if destination.is_symlink():
@@ -111,11 +131,11 @@ class ClassEvalAdapter:
             with tempfile.TemporaryDirectory(prefix=".classeval-", dir=self.output_dir) as staging:
                 task = Path(staging) / name
                 shutil.copytree(self.template, task)
-                (task / "environment/solution.py").write_text(row["skeleton"] + "\n")
-                (task / "tests/DATA_LICENSE.txt").write_text(NOTICE)
+                (task / "environment/solution.py").write_text(row["skeleton"] + "\n", encoding="utf-8")
+                (task / "tests/DATA_LICENSE.txt").write_text(NOTICE, encoding="utf-8")
                 for dependency in ("requirements.txt", "install_nltk_data.py", "nltk_resources.json"):
                     shutil.copyfile(task / "environment" / dependency, task / "tests" / dependency)
-                (task / "solution/solution.py").write_text(row["solution_code"] + "\n")
+                (task / "solution/solution.py").write_text(row["solution_code"] + "\n", encoding="utf-8")
                 if row["task_id"] == "ClassEval_52":
                     # Upstream chat extraction stripped this reference-only
                     # download preamble. The pinned image already bundles all
@@ -129,20 +149,20 @@ class ClassEvalAdapter:
                     if row["solution_code"].count(preamble) != 1:
                         raise ValueError("Unexpected ClassEval_52 reference preamble")
                     offline = row["solution_code"].replace(preamble, "", 1)
-                    (task / "solution/offline_oracle.py").write_text(offline + "\n")
-                (task / "tests/test_code.txt").write_text(row["test"])
+                    (task / "solution/offline_oracle.py").write_text(offline + "\n", encoding="utf-8")
+                (task / "tests/test_code.txt").write_text(row["test"], encoding="utf-8")
                 metadata = {k: row[k] for k in ("task_id", "class_name", "test_classes", "import_statement")}
-                (task / "tests/task_data.json").write_text(json.dumps(metadata, indent=2))
+                (task / "tests/task_data.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
                 upstream = task / "tests/upstream"
                 upstream.mkdir()
                 for relative in ("classeval_evaluation/test_pipeline.py", "classeval_evaluation/path_util.py", "LICENSE"):
                     shutil.copyfile(root / relative, upstream / Path(relative).name)
-                instruction = (task / "instruction.md").read_text().replace("{{class_name}}", row["class_name"]).replace("{{skeleton}}", row["skeleton"])
-                (task / "instruction.md").write_text(instruction)
-                config = (task / "task.toml").read_text().replace("{{task_name}}", f"fudanselab/{name}").replace("{{authors}}", ", ".join("{ name = " + json.dumps(a) + " }" for a in AUTHORS))
-                (task / "task.toml").write_text(config)
-                (task / "NOTICE.md").write_text(NOTICE)
-                (task / "provenance.json").write_text(json.dumps({"upstream_revision": REVISION, "upstream_sha256": FILES, "task_id": row["task_id"], "split": self.split}, indent=2))
+                instruction = (task / "instruction.md").read_text(encoding="utf-8").replace("{{class_name}}", row["class_name"]).replace("{{skeleton}}", row["skeleton"])
+                (task / "instruction.md").write_text(instruction, encoding="utf-8")
+                config = (task / "task.toml").read_text(encoding="utf-8").replace("{{task_name}}", f"fudanselab/{name}").replace("{{authors}}", ", ".join("{ name = " + json.dumps(a) + " }" for a in AUTHORS))
+                (task / "task.toml").write_text(config, encoding="utf-8")
+                (task / "NOTICE.md").write_text(NOTICE, encoding="utf-8")
+                (task / "provenance.json").write_text(json.dumps({"upstream_revision": REVISION, "upstream_sha256": FILES, "task_id": row["task_id"], "split": self.split}, indent=2), encoding="utf-8")
                 if destination.exists():
                     shutil.rmtree(destination)
                 task.replace(destination)

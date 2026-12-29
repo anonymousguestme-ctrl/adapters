@@ -18,7 +18,7 @@ def main():
     args = parser.parse_args()
     dataset = args.dataset.resolve()
     output = args.output.resolve()
-    output.mkdir(parents=True, exist_ok=True)
+    output.mkdir(parents=True, exist_ok=False)
     tasks = sorted(p for p in dataset.iterdir() if (p/"task.toml").is_file())
 
     def run(task):
@@ -35,21 +35,25 @@ def main():
             (destination/"stdout.log").write_text(process.stdout)
             (destination/"stderr.log").write_text(process.stderr)
             path = destination/"details.json"
-            result = json.loads(path.read_text()) if path.exists() else {"reward":0,"error":process.stderr[-2000:]}
+            if process.returncode or not path.exists():
+                result = {"reward": None, "error": process.stderr[-2000:] or "missing verifier result"}
+            else:
+                result = json.loads(path.read_text(encoding="utf-8"))
             result["returncode"] = process.returncode
         except subprocess.TimeoutExpired:
-            result = {"reward":0,"error":"local verifier timeout"}
+            result = {"reward": None, "error": "local verifier timeout"}
         return {"task":task.name,**result}
 
     results=[]
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
         for result in pool.map(run,tasks):
             results.append(result)
-            print(f"{len(results)}/{len(tasks)} {result['task']}: {result['reward']}",flush=True)
-    summary={"kind":"local-verifier-regression","harbor_container_run":False,"candidate":args.candidate,"total":len(results),"passed":sum(r["reward"]==1 for r in results),"results":results}
+            score = result["reward"] if result["reward"] is not None else "UNSCORED"
+            print(f"{len(results)}/{len(tasks)} {result['task']}: {score}", flush=True)
+    summary={"kind":"local-verifier-regression","harbor_container_run":False,"candidate":args.candidate,"total":len(results),"passed":sum(r["reward"]==1 for r in results),"unscored":sum(r["reward"] is None for r in results),"results":results}
     (output/"summary.json").write_text(json.dumps(summary,indent=2))
     print(json.dumps({k:v for k,v in summary.items() if k!="results"}))
-    if args.candidate=="oracle" and summary["passed"]!=summary["total"]:
+    if summary["unscored"] or (args.candidate=="oracle" and summary["passed"]!=summary["total"]):
         raise SystemExit(1)
 
 if __name__=="__main__":
