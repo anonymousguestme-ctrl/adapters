@@ -66,8 +66,7 @@ For the historical November run and its initial publication only, the 23 adapter
 These local results were produced on the existing macOS ARM64 Docker machine
 (Docker 29.10.2, Harbor 0.26.0) from a fresh checkout of reviewed commit
 `9b75706189ad7f438a7b75c6a31c67004c2ae5c2` with the December 29 changes.
-The 94 verified/100 full definitions and upstream source revision remain
-unchanged; the nine-task parity sample is a proposed, unapproved subset.
+The 94 verified/100 full definitions and upstream source revision remain unchanged. This section records pre-inference testing; the later completed model parity is documented below.
 
 | Check | Observed result |
 |---|---|
@@ -143,3 +142,34 @@ This is new Oracle/reference evidence after the controller hardening. It
 does not demonstrate live model parity. The latter remains pending
 maintainer confirmation of the original-side launcher, sample and model/API
 configuration.
+
+### Completed independent model parity, December 29
+
+The model experiment used source commit `a5f9dbcd429d0d2d2fb2406a2a9d7d195dbf6d07`,
+OpenCode 1.19.6 and served DeepSeek V4.1 Flash 1214. The original-side
+agent-only bridge independently generated 27 artifacts with the verifier
+disabled; all 27 artifacts were collected by SHA-256 and separately rescored
+from pinned upstream JSON in offline Docker. Harbor produced 27 completed
+binary rewards. No completed valid slot was rerun. The 3 historical
+infrastructure cancellations were documented and replaced; the final
+denominator is exactly 54 valid slots.
+
+| Repeat | Original | Harbor |
+|---|---:|---:|
+| 1 | 5/9 | 4/9 |
+| 2 | 4/9 | 4/9 |
+| 3 | 5/9 | 5/9 |
+| Mean ± sample SEM | 51.85% ± 3.70% | 48.15% ± 3.70% |
+
+Both run ranges are 44.44–55.56%; paired-run MSE is 0.004115 (fraction
+scale); paired task agreement is 26/27. This is a numerical overlap result
+on the predeclared nine-task subset, not formal reviewer acceptance or
+equivalence on all 94 tasks. The manifest contains only task IDs, scores,
+trial IDs, hashes, and aggregate accounting; raw trajectories and credentials
+are not distributed here. Actual provider charge is unavailable.
+
+- [Model parity per-trial evidence](parity-results-2026-12-29.json)
+- [Hardened Oracle 94/94 result summary](oracle-94-2026-12-29.json)
+
+Local raw artifacts are retained separately. Dataset and parity upload links
+and final maintainer acceptance remain pending.

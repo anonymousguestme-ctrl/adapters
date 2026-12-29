@@ -1,1 +1,37 @@
-[]
+[
+  {
+    "parity_between": "ClassEval original upstream scoring (independent agent-only bridge) vs Harbor adapter",
+    "adapter_name": "classeval",
+    "agent": "opencode@1.19.6",
+    "model": "ppapi/deepseek-v4.1-flash",
+    "date": "2026-12-29",
+    "adapted_benchmark_size": 94,
+    "parity_benchmark_size": 9,
+    "number_of_runs": 3,
+    "notes": "Same nine predeclared tasks, same pinned agent executable and model, provider served deepseek-v4-1-flash-261214. Independently generated original artifacts directly scored offline from pinned upstream JSON; Harbor verifier disabled on original generation. 54 valid trials; 3 infrastructure-canceled attempts excluded and replaced, no valid trial rerun. Numerical ranges overlap; formal reviewer acceptance pending. Per-task scores/hashes in validation/parity-results-2026-12-29.json. Dataset and parity upload links pending; actual provider charge unavailable.",
+    "original_parity_repo": "https://github.com/FudanSELab/ClassEval",
+    "adapter_pr": [
+      "https://github.com/harbor-index/adapters/pull/129"
+    ],
+    "dataset_pr": null,
+    "parity_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "ClassEval",
+        "metric": "class_pass_at_1",
+        "original": "51.85% ± 3.70%",
+        "original_runs": [
+          55.55555555555556,
+          44.44444444444444,
+          55.55555555555556
+        ],
+        "harbor": "48.15% ± 3.70%",
+        "harbor_runs": [
+          44.44444444444444,
+          44.44444444444444,
+          55.55555555555556
+        ]
+      }
+    ]
+  }
+]

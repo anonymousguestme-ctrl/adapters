@@ -6,7 +6,7 @@ This adapter emits ClassEval's Python class-generation tasks for Harbor. It pins
 upstream commit `eaeac44d0d5dcd8a95feec50726d66fedc73a98f` and verifies SHA-256
 checksums before using its data or evaluator. This is a local contribution
 prototype: the contribution is listed as working on the bench-pool board;
-maintainer approval, parity and registry publication are pending.
+local model parity was completed on December 29, 2026; formal maintainer review and registry publication are pending.
 
 ## What is ClassEval?
 
@@ -25,7 +25,7 @@ rights. Confirm Harbor's acceptance of that data license before publication.
 - Adapts the holistic class-generation setting only. Upstream incremental and
   compositional generation strategies are outside this adapter's scope.
 - The default `verified` split excludes six documented upstream problem tasks,
-  producing 94 tasks. `--split parity` selects the proposed nine-task parity
+  producing 94 tasks. `--split parity` selects the nine-task parity
   subset below; no additional tasks are removed from the default split.
 - Preserves original skeletons, assertions, reference implementations and test
   class lists. Executes the pinned upstream `AutoTest` code for
@@ -99,7 +99,7 @@ uv run classeval --upstream-dir /path/to/ClassEval --output-dir ../../datasets/c
 uv run classeval --task-ids ClassEval_1 --output-dir /tmp/classeval-one
 # Diagnostic conversion including excluded upstream tasks:
 uv run classeval --split full --output-dir /tmp/classeval-all-100
-# Proposed nine-task parity subset (not yet approved):
+# Nine-task parity subset:
 uv run classeval --split parity --output-dir /tmp/classeval-parity
 ```
 
@@ -113,13 +113,23 @@ tasks in a Harbor evaluation.
 
 ## Comparison with Original Benchmark (Parity)
 
-**Not run.** No agent/model plan has been approved and no paid inference has
-been started. `parity_experiment.json` is intentionally an empty array; the
-final-review validator correctly reports this as incomplete evidence.
+**Completed locally on December 29, 2026.** All 54 valid trials (9 tasks ×
+3 repeats × 2 sides) used OpenCode 1.19.6 and the requested
+`deepseek-v4.1-flash` model, pinned to the provider-reported served ID
+`deepseek-v4-1-flash-261214`. The same independent original-side file-generation
+and Harbor-side settings were used. Formal reviewer acceptance is pending.
 
-| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
-|-------|-------|--------|------|--------------|-----------------------|---------------------|
-| Pending approval | Pending approval | Class-level pass@1 | 0 | Proposed: 9 | Not run | Not run |
+| Agent | Model | Metric | Runs per side | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
+|-------|-------|--------|---------------|--------------|-----------------------|-----------------------|
+| OpenCode 1.19.6 | DeepSeek V4.1 Flash 1214 | Class-level pass@1 | 3 | 9 | 51.85% ± 3.70% | 48.15% ± 3.70% |
+
+Original run scores: 5/9, 4/9, 5/9. Harbor run scores: 4/9, 4/9, 5/9.
+The ranges overlap (44.44–55.56% on both sides), meeting the numerical
+range-overlap criterion. Paired-run MSE is 0.004115 (fraction scale);
+26/27 task-level paired outcomes agree. This is a small predeclared subset,
+not an equivalence claim for all 94 tasks. See [per-trial score and hash evidence](validation/parity-results-2026-12-29.json)
+and [parity experiment metadata](parity_experiment.json). Dataset/parity
+upload URLs and formal review remain pending.
 
 Original scoring reproduction uses the pinned upstream
 `classeval_evaluation/test_pipeline.py`. The file verifier uses the same upstream assertions and success criteria,
@@ -170,8 +180,7 @@ PYTHONPATH=src uv run python scripts/prepare_parity.py \
 
 This compares SHA-256 hashes of the prompts, skeletons, and environment inputs
 for the 9 tasks, and leaves independently staged original agent workspaces
-containing no hidden tests/reference files. The original-side CLI runner and
-actual agent/model/configuration remain subject to team confirmation.
+containing no hidden tests/reference files. The same independently staged inputs were used for the completed parity run.
 After three completed independent runs on each side, the score-comparison
 helper validates complete task sets and computes mean, sample SEM, range overlap
 and paired-run MSE. It intentionally distinguishes numeric comparison from
@@ -183,14 +192,10 @@ PYTHONPATH=src uv run python scripts/compare_parity.py \
   --harbor harbor-job-1 harbor-job-2 harbor-job-3
 ```
 
-Original-side agent integration is Scenario 2: the original project has LLM
-generation scripts, but no native Codex/Claude-Code agent runner. Before parity,
-add the selected, pinned CLI agent to an upstream fork and match its prompt,
-tools, installation, working directory, network policy, timeout and budget with
-the Harbor side. Tell the agent on both sides that only the self-contained
+Original-side agent integration follows Scenario 2: the original project has LLM generation scripts but no native Codex/Claude-Code agent runner. For this local experiment, Harbor served only as the same CLI agent launcher on independent upstream inputs; the original scorer ran separately from authentic upstream JSON. This bridge approach remains subject to formal maintainer acceptance. Tell the agent on both sides that only the self-contained
 `/app/solution.py` is graded and that any added helpers must live in that file.
 
-**Draft plan (awaiting maintainer confirmation; no inference yet).** Select 9
+**Predeclared sample (used in the completed experiment).** Select 9
 of the 94 verified tasks (9.57%). The same 9 tasks are used on both sides:
 
 | Task | Class | Upstream test classes |
@@ -206,7 +211,7 @@ of the 94 verified tasks (9.57%). The same 9 tasks are used on both sides:
 | ClassEval_95 | Warehouse | 7 |
 
 Selection was made without observing any new model outputs. Start from
-the 94 verified tasks; exclude from the prospective *parity sample only* the
+the 94 verified tasks; exclude from the *parity sample only* the
 12 reproduced prompt/test conflicts, nine under-specified cases, additional
 documented starter/description defects, and the CPU-sensitive task 35 (see
 Notes & Caveats). This leaves 69 tasks ranked by test-class count, skeleton
@@ -215,51 +220,39 @@ character length, and numeric ID. Select midpoint ranks
 test complexity and applications but is not a claim about the defective
 tasks' performance. The 94-task and diagnostic 100-task splits are unchanged.
 
-Propose the team-recommended DeepSeek 4.1 Flash via the team-supported API,
-with OpenCode CLI pinned to the same accepted version on both original and
-Harbor sides. The team documents OpenAI-compatible endpoint
-`https://app.ppapi.ai/v1` in its
-[parity API instructions](https://github.com/harbor-framework/harbor/blob/205ace3051ae2dc1dbffde222b944896093b576f/adapters/parity_api_instructions.md).
-Exact model identifier, key entitlement, agent version and settings are
-pending confirmation. Never store a key in the repo, command-line arguments,
-config files or result logs. Match environment dependencies, tool and
-network policy, working directory (`/app`), 600 s agent limit, and
-self-contained output-file prompt. Test the approved setup on both sides and
-complete the first 9-task run on both before two additional paired runs;
-54 planned model attempts, excluding any separately approved exploratory
-calls. Estimate 20,000 input and 4,000 output tokens per attempt (1.08M input,
-216k output total); exact pricing/caps depend on the confirmed model/agent.
-Report raw scores, mean and **sample SEM**; run-score ranges must overlap
-under the adapter contract. No parity scores, PR URLs or approvals are fabricated.
+The approved model and scope were DeepSeek V4.1 Flash, nine tasks and
+three runs per side. Both sides used the same OpenCode 1.19.6 executable
+(Linux ARM64 official npm package, SHA-256
+`0dc19cfbfaa07fbde5a8b574aab2319e898e2215a138618d7a7bd41ae7dee567`).
+The executable was copied as an identical local image layer in both task
+environment inputs and installed-agent setup was skipped. All other agent-visible
+inputs matched by SHA-256. The actual provider selector was
+`ppapi/deepseek-v4.1-flash` with OpenAI Chat Completions; every accepted
+stream reported served model `deepseek-v4-1-flash-261214`. Network access
+was restricted to a local loopback relay reachable from Docker, which
+forwarded only the authorized provider endpoint and exact model. The relay
+retained the credential in memory and passed only a temporary dummy token
+into Harbor. The real key must not be passed in command-line arguments,
+config files, the repo or result logs.
 
-Once confirmed, an example Harbor-side command (with the approved exact
-agent/model and key supplied via the process environment) is:
+The original and Harbor agent prompts, cwd (`/app`), 600 s agent limit,
+tool policy (web search disabled), pinned environment and 4096-token per-response
+cap matched. The paired smoke counted as the first two valid attempts;
+remaining slots were completed without rerunning any valid result. Three
+infrastructure-canceled task attempts were logged separately and replaced.
+Two pretrial requests stopped on provider model-ID mismatch; a one-request
+identity diagnostic established the exact 1214 release. Including these
+requests and infra failures, 323 HTTP inference requests accounted for
+2,599,352 input and 188,586 output tokens. Actual team charge is unavailable.
 
-```bash
-# Run only after maintainer approval; repeat as separate jobs, paired with
-# independent original-side runs. PARITY_MODEL must include the correct provider
-# selector, and PARITY_AGENT_VERSION must be the accepted pinned version.
-export OPENAI_BASE_URL=https://app.ppapi.ai/v1
-harbor run -p /path/to/parity-preflight/harbor -a opencode \
-  -m "$PARITY_MODEL" --ak version="$PARITY_AGENT_VERSION" \
-  --base-url "$OPENAI_BASE_URL" --api-key-name PPAPI_API_KEY \
-  --api-format openai_chat_completions --allow-agent-host app.ppapi.ai \
-  --ak disable_web_search=true -n 2 --job-name harbor-parity-run-1
-```
-
-The original-side fork must document and reproduce the same pinned agent
-installation, actual command, provider/model, environment capabilities,
-prompt, timeouts and settings; merely rescoring the Harbor predictions is
-not parity.
-
-A draft Scenario 2 bridge is available for team review: use Harbor only as
-the *agent launcher*, on independently staged original task inputs without
-references/tests, with verification disabled. This avoids differences between
-agent CLI installations and network policy. Then collect the independently
-generated files and score them directly from the authentic upstream JSON with
-the standalone Docker scorer. It must be approved by the maintainers and
-reproduced in the upstream fork before formal inference. The no-op-only
-artifact and scoring path has been smoke-tested; no model was called.
+For reproduction, prepare the same pinned agent image layer and supply a
+credential-safe approved relay. The examples below use dummy relay
+credentials only; do not export a real team API key into Harbor/Docker argv.
+Run independent generation on each side. For the original side use
+Harbor solely as the agent launcher, on independently staged upstream
+inputs without tests/references and with verification disabled. Collect
+each independently generated file and score directly from pinned upstream
+JSON. Merely rescoring Harbor predictions is not parity.
 
 ```bash
 # Dry input preparation only:
@@ -267,19 +260,27 @@ PYTHONPATH=src uv run python scripts/prepare_parity.py \
   --upstream-dir /path/to/ClassEval --output /path/to/parity-bridge \
   --agent-only-bridge
 
+# After adding the same verified OpenCode executable layer to both inputs,
+# run only with an approved credential-safe local relay. Repeat separately.
+harbor run -p /path/to/parity-bridge/harbor -a opencode \
+  -m ppapi/deepseek-v4.1-flash --ak version=1.19.6 --ak skip_install=true \
+  --base-url "$LOCAL_RELAY_BASE_URL" --api-key-name PARITY_RELAY_TOKEN \
+  --api-format openai_chat_completions --allow-agent-host "$LOCAL_RELAY_HOST" \
+  --ak disable_web_search=true -n 1 --job-name harbor-parity-run-1
+
 # ONLY after approval: run a separate original generation job with the same
 # options as the Harbor-side command, using the independent bridge input.
 harbor run -p /path/to/parity-bridge/original-agent-bridge -a opencode \
-  -m "$PARITY_MODEL" --ak version="$PARITY_AGENT_VERSION" \
-  --base-url "$OPENAI_BASE_URL" --api-key-name PPAPI_API_KEY \
-  --api-format openai_chat_completions --allow-agent-host app.ppapi.ai \
-  --ak disable_web_search=true --disable-verification -n 2 \
+  -m ppapi/deepseek-v4.1-flash --ak version=1.19.6 --ak skip_install=true \
+  --base-url "$LOCAL_RELAY_BASE_URL" --api-key-name PARITY_RELAY_TOKEN \
+  --api-format openai_chat_completions --allow-agent-host "$LOCAL_RELAY_HOST" \
+  --ak disable_web_search=true --disable-verification -n 1 \
   --job-name original-parity-run-1
 
 # Collect independent artifacts and verify exact coverage/agent configuration.
 PYTHONPATH=src uv run python scripts/collect_original_predictions.py \
   --job /path/to/jobs/original-parity-run-1 --output /path/to/original-predictions-1 \
-  --agent opencode --agent-version "$PARITY_AGENT_VERSION" --model "$PARITY_MODEL"
+  --agent opencode --agent-version 1.19.6 --model ppapi/deepseek-v4.1-flash
 PYTHONPATH=src uv run python scripts/score_original.py \
   --upstream-dir /path/to/ClassEval --split parity --backend docker \
   --predictions /path/to/original-predictions-1/predictions.json \

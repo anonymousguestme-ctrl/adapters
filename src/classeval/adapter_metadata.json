@@ -20,16 +20,18 @@
       {
         "split": "verified",
         "adapted_benchmark_size": 94,
-        "parity_benchmark_size": 0,
-        "parity_sampling_rate": 0.0,
+        "parity_benchmark_size": 9,
+        "parity_sampling_rate": 0.09574468085106383,
         "registry_benchmark_size": 0,
         "added_agents": [
           "None"
         ],
-        "parity_matching_agents": [],
+        "parity_matching_agents": [
+          "opencode@1.19.6+ppapi/deepseek-v4.1-flash"
+        ],
         "parity_unmatching_agents": [],
-        "parity_costs": "$0",
-        "notes": "Working contribution; license acceptance and registry publication pending. Parity not run (draft nine-task split pending approval). Six documented upstream-problem tasks excluded; full diagnostic split can generate all 100. Known prompt/test discrepancies are documented; default 94-task split unchanged."
+        "parity_costs": "Actual team provider charge unavailable; direct-provider reference estimate about $1.01 (not billed cost).",
+        "notes": "Nine-task local parity run completed; observed run-score ranges overlap under numerical criterion, formal review and dataset/parity uploads pending. License acceptance and registry publication pending. Six upstream-problem tasks excluded; full diagnostic split generates 100. Known prompt/test discrepancies documented; default 94 unchanged."
       }
     ]
   }
