@@ -127,7 +127,7 @@ Original run scores: 5/9, 4/9, 5/9. Harbor run scores: 4/9, 4/9, 5/9.
 The ranges overlap (44.44–55.56% on both sides), meeting the numerical
 range-overlap criterion. Paired-run MSE is 0.004115 (fraction scale);
 26/27 task-level paired outcomes agree. This is a small predeclared subset,
-not an equivalence claim for all 94 tasks. See [per-trial score and hash evidence](validation/parity-results-2026-12-29.json)
+not an equivalence claim for all 94 tasks. **Cap limitation:** all six ClassEval_77 trials ended with an unchanged starter and a length finish at 4,096 output tokens. The other 21 zero-reward trials had changed files and terminal stop finishes, without recorded length finishes. Four tasks passed all six trials (52, 55, 70, 95); four failed all six (12, 77, 90, 94); only task 75 varied. Thus the observed overlap is weak evidence of sensitivity to an adapter-side defect. See [redacted log diagnostics](validation/parity-log-diagnostics-2026-12-30.json). A higher-cap paired rerun of task 77 and a larger/revised predeclared sample should be agreed with the team before further inference. See [per-trial score and hash evidence](validation/parity-results-2026-12-29.json)
 and [parity experiment metadata](parity_experiment.json). Dataset/parity
 upload URLs and formal review remain pending. A [temporary public redacted results mirror](https://huggingface.co/datasets/adeleinwonderland/classeval-parity-experiments/tree/65fc3649c5130e40ffd2e547a95b9d9f1df553a8) is available for review; it is not a canonical Hugging Face parity PR. The official repository rejected the submission with HTTP 422 because its file count exceeded the limit.
 
@@ -155,6 +155,8 @@ PYTHONPATH=src uv run python scripts/score_original.py \
   --output-dir /path/to/original-rescoring \
   --backend docker
 ```
+
+For a hash-verified independent file artifact, the collector preserves exact bytes: reversible UTF-8 stays in the historical text field; other bytes use a manifest-marked base64 field. The scorer writes those bytes unchanged, including malformed files or leading Markdown fences, so the same compiler/verifier assigns the outcome on both sides. The standalone text-only rescoring path retains its leading-fence chat guard. A scored agent exception (for example AgentTimeoutError) is accepted only with a complete verified artifact on the original side or an explicitly valid reward on Harbor; unknown/infrastructure exceptions are rejected.
 
 The scorer checks the complete expected task set (`--split parity` by default,
 `--split verified`, `--split full`, or explicit `--task-ids`), and rejects
@@ -226,9 +228,9 @@ three runs per side. Both sides used the same OpenCode 1.19.6 executable
 `0dc19cfbfaa07fbde5a8b574aab2319e898e2215a138618d7a7bd41ae7dee567`).
 The executable was copied as an identical local image layer in both task
 environment inputs and installed-agent setup was skipped. All other agent-visible
-inputs matched by SHA-256. The actual provider selector was
+inputs matched by SHA-256. Historical parity used the installed uv distribution Harbor 0.26.0, not a verified latest upstream main checkout. The public release tag v0.26.0 resolves to source commit 3cb627394b95d3ae605f31e0d694edf508cf4b7b; the installed package RECORD SHA-256 is f69d3f79caaab959098017036c8c5ba027b2ee242dca44438b86b3e2a0fea9ca. No direct VCS provenance was present in the installed package, so this does not claim an exact source checkout or satisfaction of Step 5 latest-main. The actual provider selector was
 `ppapi/deepseek-v4.1-flash` with OpenAI Chat Completions; every accepted
-stream reported served model `deepseek-v4-1-flash-261214`. Network access
+stream reported served model `deepseek-v4-1-flash-261214`. This dated ID was observed and enforced by the relay; direct requests using that dated ID were not tested. The relay forwarded `max_tokens=min(requested limit, 4096)` (default 4096) per response, not per entire trial. Network access
 was restricted to a local loopback relay reachable from Docker, which
 forwarded only the authorized provider endpoint and exact model. The relay
 retained the credential in memory and passed only a temporary dummy token
@@ -237,13 +239,70 @@ config files, the repo or result logs.
 
 The original and Harbor agent prompts, cwd (`/app`), 600 s agent limit,
 tool policy (web search disabled), pinned environment and 4096-token per-response
-cap matched. The paired smoke counted as the first two valid attempts;
-remaining slots were completed without rerunning any valid result. Three
+cap matched. The paired sanity check used one task (ClassEval_12, original then Harbor), counted as the first two valid attempts. Before it, the no-inference synthetic setup/score checks used the same task. This one-task live sanity check is smaller than Step 5's recommended 5–10 tasks; no explicit exception to that ramp-up requirement is recorded. Harbor then completed the other eight first-repeat tasks with concurrency two; the original rest batch was interrupted, and the remaining original slots were completed singly. Repeats 2 and 3 used deterministic seed 20261229 to shuffle the task and side order and ran one slot at a time. Repeat 1 was fully completed before repeat 2, and repeat 2 before repeat 3. The last 11 slots continued after a machine disconnect; no valid slot was rerun. The exact successful execution-start order is recorded in the linked diagnostics. Three
 infrastructure-canceled task attempts were logged separately and replaced.
 Two pretrial requests stopped on provider model-ID mismatch; a one-request
 identity diagnostic established the exact 1214 release. Including these
 requests and infra failures, 323 HTTP inference requests accounted for
 2,599,352 input and 188,586 output tokens. Actual team charge is unavailable.
+
+### Exact pinned agent layer and job reproduction
+
+On Linux ARM64 (including Docker Desktop on Apple silicon), download the official
+OpenCode npm tarball into a fresh local directory. Verify its npm SHA-512
+integrity and the extracted binary SHA-256 before use:
+
+```sh
+mkdir -p /tmp/classeval-opencode-1.19.6
+curl --fail --location https://registry.npmjs.org/opencode-linux-arm64/-/opencode-linux-arm64-1.19.6.tgz \
+  -o /tmp/classeval-opencode-1.19.6/opencode.tgz
+test "$(openssl dgst -sha512 -binary /tmp/classeval-opencode-1.19.6/opencode.tgz | openssl base64 -A)" = \
+  'WnlZe6BgxKMeauniWrfiKNSq2tkz4FGwAdsBMeN5WPwsxURVu6Qm2eQuv1SvmJYGEmNKxyVfX3m1worvcP+c9Q==' || exit 1
+tar -xOf /tmp/classeval-opencode-1.19.6/opencode.tgz package/bin/opencode \
+  > /tmp/classeval-opencode-1.19.6/opencode
+test "$(shasum -a 256 /tmp/classeval-opencode-1.19.6/opencode | cut -d' ' -f1)" = \
+  '0dc19cfbfaa07fbde5a8b574aab2319e898e2215a138618d7a7bd41ae7dee567' || exit 1
+
+PYTHONPATH=src uv run python scripts/prepare_parity.py \
+  --upstream-dir /path/to/ClassEval --output parity-bridge --agent-only-bridge
+PYTHONPATH=src uv run python scripts/prepare_pinned_opencode.py \
+  --bridge-dir parity-bridge --binary /tmp/classeval-opencode-1.19.6/opencode
+# Verify the representative image on each side before setting skip_install.
+for side in harbor original-agent-bridge; do
+  image=$(docker build -q "parity-bridge/$side/classeval-12/environment")
+  docker run --rm --network none "$image" sh -c 'sha256sum /usr/local/bin/opencode; opencode --version'
+done
+```
+
+The helper checks every original/Harbor input hash before modifying the fresh
+inputs and inserts the identical Docker `COPY --chmod=0755 opencode /usr/local/bin/opencode`
+layer; it never modifies completed run artifacts. Both representative images
+must report version 1.19.6 and the binary hash above. The pinned tarball is not
+redistributed with the adapter.
+
+Corrected Harbor 0.26.0 JobConfig templates are
+[Harbor](validation/parity-harbor-config.yaml) and
+[original bridge](validation/parity-original-config.yaml). The immutable
+personal mirror's historical configs mistakenly use three attempts in one
+job; do **not** use them with the collector/comparison scripts. These corrected
+templates use one attempt per task per job and require three distinct jobs
+per side. Replace the example local relay host/port in each with the approved
+same relay (dummy token only); the existing private relay enforced exact served
+model and caps, not the Harbor config. For an approved future experiment:
+
+```sh
+for repeat in 1 2 3; do
+  harbor run -c validation/parity-original-config.yaml --job-name "original-parity-run-$repeat"
+  harbor run -c validation/parity-harbor-config.yaml --job-name "harbor-parity-run-$repeat"
+done
+```
+
+This example reproduces the per-side settings and separate-job artifact
+contract, not the historical interrupted scheduling order. Never run it
+without model/API scope approval. A canonical future results upload should use
+`results_collection/result_{original,harbor}_trial{1,2,3}.json` filenames,
+rather than the immutable mirror's runN filenames. Maintainers must confirm
+whether the redacted derived summaries satisfy Step 7.
 
 For reproduction, prepare the same pinned agent image layer and supply a
 credential-safe approved relay. The examples below use dummy relay
@@ -336,6 +395,9 @@ decision, no additional task is excluded from the verified split:
 | 74 | Failed recv described as False; test expects -1. |
 | 89 | answer described as bool; test expects a list of cards for pass. |
 | 92 | Search described as list of tuples; test expects a tuple or None. |
+| 77 | Normal-move length description differs from tested behavior. |
+
+An additional post-parity review identified four under-specified cases in the selected sample: 12 (invalid card ranks), 75 (duplicate-item quantity replacement), 94 (duplicate-item quantity accumulation), and 90 (missing URL part return value), plus the task 77 length contradiction above. See [review of f7249bec](https://github.com/harbor-index/adapters/pull/129#pullrequestreview-6552642237). These are upstream issues; the original sample and verified 94-task split are preserved, not changed after seeing scores.
 
 Nine additional tasks were flagged as under-specified rather than directly
 contradictory: 18, 39, 44, 46, 57, 67, 81, 82, 96. Task 40 also has a

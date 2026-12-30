@@ -1,6 +1,8 @@
 """Rescore saved Python file contents in the original ClassEval JSON schema."""
 from __future__ import annotations
 import argparse
+import base64
+import binascii
 import hashlib
 import json
 from pathlib import Path
@@ -33,14 +35,28 @@ def main():
     ids=[r["task_id"] for r in records]
     if len(ids)!=len(set(ids)):
         raise ValueError("Duplicate prediction task IDs")
+    bodies = {}
     for row in records:
-        predictions=row["predict"]
-        if not isinstance(predictions,list) or len(predictions)!=1 or not isinstance(predictions[0],str):
-            parser.error("This pass@1 scorer requires exactly one Python file body per task")
-        # Reject an opening Markdown fence, not fences within valid Python
-        # docstrings or other string literals. Do not rewrite file submissions.
-        if predictions[0].lstrip().startswith(("```", "~~~")):
-            parser.error(f"{row['task_id']}: expected Python file contents, not a Markdown-fenced chat response")
+        task_id = row["task_id"]
+        if "predict_base64" in row:
+            if not args.generation_manifest or "predict" in row or not isinstance(row["predict_base64"], str):
+                parser.error("Base64 file contents require an independent generation manifest and no text prediction")
+            try:
+                bodies[task_id] = base64.b64decode(row["predict_base64"], validate=True)
+            except (ValueError, binascii.Error):
+                parser.error(f"{task_id}: invalid base64 file contents")
+        else:
+            predictions = row.get("predict")
+            if not isinstance(predictions,list) or len(predictions)!=1 or not isinstance(predictions[0],str):
+                parser.error("This pass@1 scorer requires exactly one Python file body per task")
+            # Standalone callers must not accidentally score Markdown chat outputs.
+            # A verified artifact, by contrast, is raw file material even if fenced.
+            if not args.generation_manifest and predictions[0].lstrip().startswith((chr(96)*3, "~~~")):
+                parser.error(f"{task_id}: expected Python file contents, not a Markdown-fenced chat response")
+            try:
+                bodies[task_id] = predictions[0].encode("utf-8")
+            except UnicodeEncodeError:
+                parser.error(f"{task_id}: unencodable text prediction; use verified base64 file artifact")
     # Require exactly the intended task set; being handed only the successful
     # submissions must never silently inflate an evaluation denominator.
     selector = ClassEvalAdapter(args.output_dir, upstream_dir=args.upstream_dir,
@@ -61,7 +77,11 @@ def main():
                 or set(generation_tasks) != found):
             parser.error("Generation manifest has an incompatible provenance or task set")
         for row in records:
-            digest = hashlib.sha256(row["predict"][0].encode("utf-8")).hexdigest()
+            task = generation_tasks[row["task_id"]]
+            encoding = "base64" if "predict_base64" in row else "utf-8"
+            if task.get("artifact_encoding", "utf-8") != encoding:
+                parser.error(f"Generation artifact encoding mismatch: {row['task_id']}")
+            digest = hashlib.sha256(bodies[row["task_id"]]).hexdigest()
             if digest != generation_tasks[row["task_id"]]["solution_sha256"]:
                 parser.error(f"Generation artifact hash mismatch: {row['task_id']}")
         generation_manifest_hash = hashlib.sha256(manifest_bytes).hexdigest()
@@ -93,9 +113,8 @@ def main():
                 shutil.copyfile(template/"environment"/filename, context/filename)
             image = subprocess.check_output(["docker", "build", "-q", str(context)], text=True).strip()
         for row in records:
-            predictions=row["predict"]
             name=row["task_id"].lower().replace("_","-")
-            candidate=root/(name+".py");candidate.write_text(predictions[0], encoding="utf-8")
+            candidate=root/(name+".py");candidate.write_bytes(bodies[row["task_id"]])
             row_data = upstream_rows[row["task_id"]]
             tests_dir = root / name
             tests_dir.mkdir()

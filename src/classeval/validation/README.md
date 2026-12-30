@@ -42,7 +42,7 @@ uv run --project src/classeval classeval --split verified --output-dir datasets/
 harbor run -c src/classeval/run_classeval.yaml
 ```
 
-The upstream revision is `eaeac44d0d5dcd8a95feec50726d66fedc73a98f`. The adapter downloads and checks its pinned source files during generation. Model Parity is pending.
+The upstream revision is `eaeac44d0d5dcd8a95feec50726d66fedc73a98f`. The adapter downloads and checks its pinned source files during generation. The later local model parity experiment is complete; formal acceptance remains pending.
 
 ## Historical November Oracle evidence
 
@@ -139,9 +139,7 @@ The executed `grade.py` source SHA-256 is
 `519f47b32c1134c1afa029a38c83ee236740550fc81f54cac57efe0f599db89e`.
 
 This is new Oracle/reference evidence after the controller hardening. It
-does not demonstrate live model parity. The latter remains pending
-maintainer confirmation of the original-side launcher, sample and model/API
-configuration.
+does not demonstrate live model parity. The later local live experiment is complete (below); formal maintainer acceptance of the original-side launcher and evidence remains pending.
 
 ### Completed independent model parity, December 29
 
@@ -175,3 +173,7 @@ Local raw artifacts are retained separately. Dataset and parity upload links
 and final maintainer acceptance remain pending.
 
 - [Temporary public mirror of sanitized evidence, pinned revision](https://huggingface.co/datasets/adeleinwonderland/classeval-parity-experiments/tree/65fc3649c5130e40ffd2e547a95b9d9f1df553a8). All 18 files were independently downloaded and verified against their local SHA-256 hashes. This is not the canonical parity PR or raw trajectory upload. The official target rejected upload because it exceeded the file-count limit.
+
+### December 30 offline review follow-up
+
+[Derived finish-reason diagnostics](parity-log-diagnostics-2026-12-30.json) inspect the original 54 trial logs locally without publishing raw text. All six ClassEval_77 trials retained the starter and ended with a 4,096-output-token length finish, including one Harbor repeat with two length finishes. The other 21 zero-reward trials changed the file and ended with stop, without recorded length or agent-error events. These are actual results under the historical cap, not proof that the other candidates were semantically correct. Only ClassEval_75 varied across trials; the numerical overlap therefore has limited diagnostic sensitivity. A higher-cap rerun on both sides and larger/revised predeclared sample need team authorization. No model calls were made during this follow-up. The immutable HF mirror remains unchanged; corrected one-attempt reproduction templates are [Harbor](parity-harbor-config.yaml) and [original](parity-original-config.yaml).

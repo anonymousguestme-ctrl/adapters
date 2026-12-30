@@ -29,7 +29,9 @@
         "parity_matching_agents": [
           "opencode@1.19.6+ppapi/deepseek-v4.1-flash"
         ],
-        "parity_unmatching_agents": [],
+        "parity_unmatching_agents": [
+          "None"
+        ],
         "parity_costs": "Actual team provider charge unavailable; direct-provider reference estimate about $1.01 (not billed cost).",
         "notes": "Nine-task local parity run completed; observed run-score ranges overlap under numerical criterion, formal review and dataset/parity uploads pending. License acceptance and registry publication pending. Six upstream-problem tasks excluded; full diagnostic split generates 100. Known prompt/test discrepancies documented; default 94 unchanged."
       }

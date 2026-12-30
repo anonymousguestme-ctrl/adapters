@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
 
 from classeval.adapter import PARITY_IDS
+from classeval.parity import scored_agent_exception
 
 
 def main():
@@ -27,8 +29,7 @@ def main():
     provenance = {}
     for path in sorted(args.job.glob("*/result.json")):
         row = json.loads(path.read_text(encoding="utf-8"))
-        if row.get("exception_info") is not None:
-            raise ValueError(f"Original agent job has an infrastructure/agent error: {path.parent.name}")
+        exception_type = scored_agent_exception(row)
         if row.get("verifier_result") is not None or row["config"]["verifier"]["disable"] is not True:
             raise ValueError("Not an independent agent-only, verification-disabled job")
         task_name = row["task_name"].rsplit("/", 1)[-1]
@@ -58,11 +59,22 @@ def main():
                 or any(p.is_symlink() for p in (candidate, candidate.parent, candidate.parent.parent))):
             raise ValueError(f"Missing or invalid solution artifact for {task_id}")
         body = candidate.read_bytes()
-        predictions[task_id] = {"task_id": task_id, "predict": [body.decode("utf-8")]}
+        # Keep historical UTF-8 JSON shape when reversible; arbitrary file bytes
+        # use a distinct base64 field. Neither path preprocesses Python.
+        try:
+            predictions[task_id] = {"task_id": task_id, "predict": [body.decode("utf-8")]}
+            encoding = "utf-8"
+        except UnicodeDecodeError:
+            predictions[task_id] = {
+                "task_id": task_id, "predict_base64": base64.b64encode(body).decode("ascii")
+            }
+            encoding = "base64"
         provenance[task_id] = {
             **actual,
             "trial_id": row["id"],
             "solution_sha256": hashlib.sha256(body).hexdigest(),
+            "artifact_encoding": encoding,
+            "scored_agent_exception": exception_type,
         }
     if set(predictions) != expected:
         raise ValueError(f"Incomplete original generation: missing={sorted(expected-set(predictions))}")

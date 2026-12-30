@@ -147,6 +147,81 @@ class AdapterTests(unittest.TestCase):
                 self.assertNotEqual(proc.returncode, 0)
                 self.assertFalse(output.exists())
 
+    def test_verified_artifacts_preserve_fences_and_non_utf8_bytes(self):
+        import hashlib
+        import base64
+        self.generate(task_ids=["ClassEval_12"])
+        answer = (self.output/"classeval-12/solution/solution.py").read_bytes()
+        # Both malformed file submissions should reach the same grader, not
+        # raise a chat-input/provenance error. A valid PEP263 file can pass.
+        samples = {
+            "fence": (bytes([96])*3 + b"python\n"+answer+bytes([96])*3, 0),
+            "invalid": (b"\xff\xfe", 0),
+            "latin1": (b"# coding: latin-1\n# \xe9\n" + answer.decode("utf-8").encode("latin-1"), 1),
+        }
+        for name, (body, expected) in samples.items():
+            with self.subTest(name=name):
+                parent=self.output.parent/name
+                trial=parent/"job/classeval-12__test"
+                artifact=trial/"artifacts/app/solution.py"
+                artifact.parent.mkdir(parents=True)
+                artifact.write_bytes(body)
+                (artifact.parent.parent/"manifest.json").write_text(json.dumps([
+                    {"source":"/app/solution.py","status":"ok"}
+                ]))
+                row={"task_name":"fudanselab/classeval-12","id":"synthetic",
+                     "agent_info":{"name":"nop","version":"1.0.0"},
+                     "exception_info":{"exception_type":"AgentTimeoutError"},
+                     "verifier_result":None,"reward_valid":False,
+                     "config":{"agent":{"model_name":None},"verifier":{"disable":True}}}
+                (trial/"result.json").write_text(json.dumps(row))
+                result=subprocess.run([sys.executable,"scripts/collect_original_predictions.py",
+                    "--job",str(trial.parent),"--output",str(parent/"collected"),
+                    "--task-ids","ClassEval_12"],capture_output=True,text=True,timeout=30)
+                self.assertEqual(result.returncode,0,result.stderr)
+                predictions=json.loads((parent/"collected/predictions.json").read_text())
+                manifest=json.loads((parent/"collected/generation_manifest.json").read_text())
+                rec=predictions[0]
+                restored=base64.b64decode(rec["predict_base64"]) if "predict_base64" in rec else rec["predict"][0].encode("utf-8")
+                self.assertEqual(restored,body)
+                self.assertEqual(manifest["tasks"]["ClassEval_12"]["solution_sha256"],hashlib.sha256(body).hexdigest())
+                self.assertEqual(manifest["tasks"]["ClassEval_12"]["scored_agent_exception"],"AgentTimeoutError")
+                prediction=parent/"collected/predictions.json"
+                provenance=parent/"collected/generation_manifest.json"
+                result=subprocess.run([sys.executable,"scripts/score_original.py","--predictions",str(prediction),
+                    "--generation-manifest",str(provenance),"--upstream-dir",str(ROOT),
+                    "--output-dir",str(parent/"scored"),"--task-ids","ClassEval_12",
+                    "--backend","trusted-local","--python",RUNTIME],capture_output=True,text=True,timeout=30)
+                self.assertEqual(result.returncode,0,result.stderr)
+                self.assertEqual(json.loads((parent/"scored/summary.json").read_text())["class_pass_at_1"],expected)
+                # API failure must not become a valid original result.
+                row["exception_info"]={"exception_type":"ApiRateLimitError"}
+                (trial/"result.json").write_text(json.dumps(row))
+                result=subprocess.run([sys.executable,"scripts/collect_original_predictions.py",
+                    "--job",str(trial.parent),"--output",str(parent/"infra"),
+                    "--task-ids","ClassEval_12"],capture_output=True,text=True,timeout=30)
+                self.assertNotEqual(result.returncode,0)
+                self.assertFalse((parent/"infra").exists())
+
+    def test_harbor_comparison_accepts_only_valid_scored_agent_exceptions(self):
+        import importlib.util
+        from classeval.adapter import PARITY_IDS
+        spec=importlib.util.spec_from_file_location("compare_parity",Path("scripts/compare_parity.py"))
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        job=self.output.parent/"comparison"
+        for task in PARITY_IDS:
+            dest=job/task;dest.mkdir(parents=True)
+            row={"task_name":"fudanselab/"+task.lower().replace("_","-"),
+                 "exception_info":{"exception_type":"AgentTimeoutError"},
+                 "reward_valid":True,"verifier_result":{"rewards":{"reward":0}}}
+            (dest/"result.json").write_text(json.dumps(row))
+        self.assertEqual(module.harbor_scores(job),0)
+        f=next(job.glob("*/result.json"));row=json.loads(f.read_text())
+        row["reward_valid"]=False;f.write_text(json.dumps(row))
+        with self.assertRaises(ValueError):module.harbor_scores(job)
+        row["reward_valid"]=True;row["exception_info"]={"exception_type":"ApiRateLimitError"};f.write_text(json.dumps(row))
+        with self.assertRaises(ValueError):module.harbor_scores(job)
+
     def test_original_scorer_rejects_modified_generation_artifact(self):
         predictions=self.output.parent/"predictions.json"
         predictions.write_text(json.dumps([{"task_id":"ClassEval_1","predict":[""]}]))

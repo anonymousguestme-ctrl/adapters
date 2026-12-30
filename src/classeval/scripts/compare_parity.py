@@ -13,6 +13,7 @@ from pathlib import Path
 import statistics
 
 from classeval.adapter import PARITY_IDS
+from classeval.parity import scored_agent_exception
 
 
 def score_set(records):
@@ -40,7 +41,9 @@ def harbor_scores(directory):
     results = []
     for path in sorted(directory.glob("*/result.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
-        if data.get("exception_info") or data.get("reward_valid") is False or not data.get("verifier_result"):
+        agent_exception = scored_agent_exception(data)
+        if (data.get("reward_valid") is False or not data.get("verifier_result")
+                or (agent_exception is not None and data.get("reward_valid") is not True)):
             raise ValueError(f"Harbor trial failed to produce a valid reward: {path.parent.name}")
         task = data["task_name"].rsplit("/", 1)[-1]
         if not task.startswith("classeval-"):
