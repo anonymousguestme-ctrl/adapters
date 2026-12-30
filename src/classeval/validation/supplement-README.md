@@ -182,3 +182,22 @@ the historical ledger. If the cap changes, that is a separate experiment
 with consistent settings on both sides; report old 8,192-cap partial scores
 separately. Any higher cap must be verified with the actual provider gateway;
 native model documentation alone does not establish its gateway limit.
+
+
+## Higher-cap independent protocol amendment (not a completed experiment)
+
+The [independent 16,384-cap plan](supplement-plan-cap16384.json) preserves the
+full 94-task selection, three independent repetitions per side and the same
+OpenCode 1.19.6 / DeepSeek V4.1 Flash 1214 settings. Only two round-one pairs
+are moved to the first four slots: ClassEval_53 (Harbor, original) and
+ClassEval_77 (Harbor, original). All other relative ordering is unchanged;
+those four and the remaining seven original sanity pairs form a nine-pair
+(18-slot) gate, counted in round one rather than added paid runs. Stop on
+any sanity length finish, unchanged starter or invalid telemetry; keep any
+valid scores, and do not change cap or remove a task mid-experiment.
+The preferred 16,384 response cap is within native DeepSeek capability,
+but PPAPI gateway support has not been verified. The first real trial must
+use that cap and the exact served model; do not silently substitute a cap
+or model if the gateway rejects it. No previous 8,192 or 4,096 result is
+pooled with this independent 564-slot protocol. The disabled config
+generator and previous plan remain unchanged. No new results are claimed.
