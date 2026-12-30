@@ -218,3 +218,26 @@ python scripts/compare_full94_derived.py --scores validation/parity-full94-cap16
 - [Reproduction and sanity-gate commands](supplement-README.md)
 
 The canonical Hugging Face parity PR and dataset registration remain pending; the older sanitized personal mirror is not the canonical PR. The official parity target exceeded its file-count limit, and any dataset registration must preserve upstream CC BY-NC 4.0 terms. No raw task/candidate/test/trajectory data is included in this update.
+
+### Follow-up cache hygiene check (no model calls)
+
+The frozen evaluated full94 Harbor task contexts contained 94 generated host
+Python 3.13 bytecode-cache files (one per verifier-only tests directory); the
+original agent-only bridge had none. A sampled exact historical standalone
+verifier image also contained one cache file and reported Python 3.11.13.
+The verifier invokes `grade.py` as a script, and the host cache tag is not
+the verifier interpreter's tag. This is a generation/build hygiene issue,
+not a change to the grading rule. No claim of complete historical image-byte
+identity is made.
+
+The adapter, independent agent-input staging and standalone verifier-context
+copy now exclude `__pycache__` and `*.pyc`. Regenerating all 94 tasks with
+the pinned OpenCode binary produced zero cache files. Comparing every other
+file against the frozen actual inputs, **2,257 Harbor files and 752 original
+agent-only bridge files matched byte-for-byte** (no non-cache missing, extra
+or changed file). The frozen 564 model scores are unchanged and not rerun.
+A synthetic regression checks both a nested cache directory and stray .pyc.
+The regenerated cache-free ClassEval_1 and ClassEval_35 Docker Oracle smoke
+passed 2/2 (47 upstream tests, zero exceptions/timeouts, no model configured).
+Locked pytest passed 29 tests plus 3 subtests; structural validation remained
+30 passed, 0 errors, 4 expected missing canonical URL warnings.

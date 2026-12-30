@@ -130,7 +130,8 @@ class ClassEvalAdapter:
         for row, name, destination in zip(rows, names, destinations, strict=True):
             with tempfile.TemporaryDirectory(prefix=".classeval-", dir=self.output_dir) as staging:
                 task = Path(staging) / name
-                shutil.copytree(self.template, task)
+                shutil.copytree(self.template, task,
+                                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
                 (task / "environment/solution.py").write_text(row["skeleton"] + "\n", encoding="utf-8")
                 (task / "tests/DATA_LICENSE.txt").write_text(NOTICE, encoding="utf-8")
                 for dependency in ("requirements.txt", "install_nltk_data.py", "nltk_resources.json"):

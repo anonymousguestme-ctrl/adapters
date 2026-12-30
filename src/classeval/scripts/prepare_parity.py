@@ -46,7 +46,8 @@ def main():
         # Independent upstream staging; no Harbor task generation, hidden
         # tests, references, grader, upstream benchmark metadata or scores in
         # the original agent workspace.
-        shutil.copytree(template / "environment", destination / "environment")
+        shutil.copytree(template / "environment", destination / "environment",
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         (destination / "environment/solution.py").write_text(row["skeleton"] + "\n", encoding="utf-8")
         instruction = ((template / "instruction.md").read_text(encoding="utf-8")
                        .replace("{{class_name}}", row["class_name"])

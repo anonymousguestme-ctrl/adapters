@@ -107,7 +107,8 @@ def main():
             # Build the same offline verifier base independently from its
             # template; per-task trusted data is mounted from upstream JSON.
             context = root / "verifier-image"
-            shutil.copytree(template / "tests", context)
+            shutil.copytree(template / "tests", context,
+                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             shutil.copytree(trusted, context / "upstream")
             for filename in ("requirements.txt", "install_nltk_data.py", "nltk_resources.json"):
                 shutil.copyfile(template/"environment"/filename, context/filename)

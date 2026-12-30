@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import tempfile
 import tomllib
@@ -23,6 +24,25 @@ class AdapterTests(unittest.TestCase):
 
     def generate(self, **kwargs):
         return ClassEvalAdapter(self.output,upstream_dir=ROOT,**kwargs).run()
+
+    def test_generated_task_excludes_host_python_cache_files(self):
+        adapter = ClassEvalAdapter(self.output, upstream_dir=ROOT,
+                                   task_ids=["ClassEval_1"])
+        template = Path(self.temporary.name) / "template-with-cache"
+        shutil.copytree(adapter.template, template)
+        adapter.template = template
+        cache = template / "tests/__pycache__"
+        cache.mkdir(exist_ok=True)
+        (cache / "grade.cpython-313.pyc").write_bytes(b"synthetic host cache")
+        (template / "environment/stray.pyc").write_bytes(b"synthetic host cache")
+        adapter.run()
+        task = self.output / "classeval-1"
+        self.assertFalse(any(p.name == "__pycache__" or p.suffix == ".pyc"
+                             for p in task.rglob("*")))
+        self.assertEqual((task / "tests/grade.py").read_bytes(),
+                         (template / "tests/grade.py").read_bytes())
+        self.assertEqual((task / "environment/Dockerfile").read_bytes(),
+                         (template / "environment/Dockerfile").read_bytes())
 
     def test_fidelity_and_no_reference_or_tests_in_agent_environment(self):
         self.generate(task_ids=["ClassEval_1"])
