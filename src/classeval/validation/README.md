@@ -183,3 +183,38 @@ and final maintainer acceptance remain pending.
 The [predeclared supplement plan](supplement-plan.json) records all 94 verified tasks and a metadata-only stratified 24-task fallback, the exact 708 potential slot orders and eight-task paired sanity selections. Neither scenario has been run or approved by the team. The larger proposed 8,192-token cap is not enforced by these configs.
 
 The [disabled template](supplement-config-template.yaml) and [pure materializer](../scripts/prepare_supplement_configs.py) reproduce 564 full / 144 fallback one-attempt slot configs and six distinct logical-run alternatives per scenario. The [offline preflight summary](supplement-preflight-summary.json) records actual local schema/input checks. These are alternative scenarios, not 708 approved experiments. Historical results remain unchanged. See the [supplement guide](supplement-README.md) for reproduction, budget and approvals.
+
+
+## December 30 fresh Oracle and full94 independent supplement
+
+### Full94 higher-cap supplement (2026-12-30)
+
+The independent full94 cohort contains **564 valid trials** (94 tasks × 3 repeats × 2 sides), OpenCode 1.19.6, Harbor 0.26.0, requested `ppapi/deepseek-v4.1-flash`, provider-reported `deepseek-v4-1-flash-261214`, and the same 16,384 per-response upper cap on both sides. The relay verified the dated served ID and accepted exact-cap requests. Original answers were generated independently using the verification-disabled bridge and scored from the pinned original JSON with offline Docker; Harbor verified the same kind of file artifact.
+
+| Repeat | Original | Harbor |
+|---|---:|---:|
+| 1 | 53/94 | 55/94 |
+| 2 | 51/94 | 50/94 |
+| 3 | 56/94 | 54/94 |
+| Mean ± sample SEM | 56.74% ± 1.55% | 56.38% ± 1.63% |
+
+Run-score ranges overlap: original 54.26%–59.57%, Harbor 53.19%–58.51%. Paired-run MSE is 0.00033952 (fraction scale); paired task-repeat agreement is 257/282. This is descriptive numerical evidence, **not a formal equivalence claim or reviewer acceptance**.
+
+ClassEval_53 and ClassEval_77 were first under the amended frozen order; all four pilot slots and all 18 sanity slots passed strict unchanged-starter and finish checks. They count toward the 564, not as extra scored trials. Across the completed cohort, 6 unchanged-starter trials, 4 trials with any length finish, and 0 missing terminal reasons were recorded. Valid post-sanity scores are retained regardless of candidate outcome. ClassEval_53 scored 0/3 on each side, with all six files changed and no length finish. ClassEval_77 scored 3/3 original and 1/3 Harbor; all original files changed with no length finish, while one later Harbor trial retained its starter at a 16,384-token length finish. Thus the initial cap pilot passed on both sides, but the higher cap did not eliminate all later truncation/unchanged outcomes; those valid scores remain included. See per-task diagnostics and the SHA-256-linked derived score table, which contain no raw candidates or trajectories.
+
+There were 14 invalid attempts, including 1 authentication correction and 13 infrastructure replacements. All prior requests remain in conservative accounting and no valid slot was rerun; actual provider charges are unknown. The earlier 4,096-cap experiment (54 valid trials) and stopped 8,192-cap cohort (22 valid trials; one sanity length finish) are separate and not pooled.
+
+Fresh [Oracle evidence](oracle-94-2026-12-30.json) verifies all 94 references (2,102 tests) across 36 retained and 58 missing-reference continuation results, no valid reference repeated or model calls. The scoring/agent-visible input source was unchanged through the documentation/procedure updates.
+
+- [Aggregate, diagnostics and request accounting](parity-results-full94-cap16384.json)
+- [Derived score/finish table, 564 rows](parity-full94-cap16384-derived-scores.json)
+
+From the adapter directory, independently recompute the aggregate arithmetic and scored finish counts (no Harbor or model call):
+
+```sh
+python scripts/compare_full94_derived.py --scores validation/parity-full94-cap16384-derived-scores.json --aggregate validation/parity-results-full94-cap16384.json
+```
+- [Frozen revised protocol](supplement-plan-cap16384.json)
+- [Reproduction and sanity-gate commands](supplement-README.md)
+
+The canonical Hugging Face parity PR and dataset registration remain pending; the older sanitized personal mirror is not the canonical PR. The official parity target exceeded its file-count limit, and any dataset registration must preserve upstream CC BY-NC 4.0 terms. No raw task/candidate/test/trajectory data is included in this update.

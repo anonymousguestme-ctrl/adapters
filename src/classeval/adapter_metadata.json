@@ -20,8 +20,8 @@
       {
         "split": "verified",
         "adapted_benchmark_size": 94,
-        "parity_benchmark_size": 9,
-        "parity_sampling_rate": 0.09574468085106383,
+        "parity_benchmark_size": 94,
+        "parity_sampling_rate": 1.0,
         "registry_benchmark_size": 0,
         "added_agents": [
           "None"
@@ -32,8 +32,8 @@
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "Actual team provider charge unavailable; direct-provider reference estimate about $1.01 (not billed cost).",
-        "notes": "Nine-task local parity run completed; observed run-score ranges overlap under numerical criterion, formal review and dataset/parity uploads pending. License acceptance and registry publication pending. Six upstream-problem tasks excluded; full diagnostic split generates 100. Known prompt/test discrepancies documented; default 94 unchanged."
+        "parity_costs": "Actual provider charge unavailable; conservative token/request accounting in validation/parity-results-full94-cap16384.json.",
+        "notes": "Independent full94 higher-cap parity cohort completed locally; observed run-score ranges overlap (descriptive, not formal equivalence); review and canonical dataset/parity uploads remain pending. Six upstream-problem tasks excluded; full diagnostic split generates 100. Known caveats retained. Original 4,096-cap and stopped 8,192-cap cohorts separate."
       }
     ]
   }

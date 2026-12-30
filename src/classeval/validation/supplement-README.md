@@ -1,16 +1,6 @@
 # Supplemental ClassEval parity: initial offline plan and review status
 
-**Initial plan preserved; supplemental experiment is pending.** The
-generation plan and disabled templates below remain the original proposal,
-not final parity results. The previously completed 54 valid model trials and
-94/94 Oracle evidence are unchanged. A later review requires strict
-length/unchanged-starter checks before further inference. In-progress
-supplement diagnostics remain local; no incomplete model score is presented
-as final parity. The original seeded order is preserved; any revised cap or
-prioritization of the ClassEval_77 pair requires an explicit recorded
-protocol amendment before further inference. Neither benchmark task bodies
-nor candidate code, traces, credentials, or private machine paths are
-published here.
+**Independent full94 16,384-cap cohort completed on 2026-12-30.** The initial historical plan and disabled templates are retained below for reproducibility. The completed amended protocol and 564-slot aggregate are documented in [the final result](parity-results-full94-cap16384.json), with [derived score and finish flags](parity-full94-cap16384-derived-scores.json). The 4,096-cap and stopped 8,192-cap cohorts remain independent. ClassEval_53 scored 0/3 on each side, with all six files changed and no length finish. ClassEval_77 scored 3/3 original and 1/3 Harbor; all original files changed with no length finish, while one later Harbor trial retained its starter at a 16,384-token length finish. Thus the initial cap pilot passed on both sides, but the higher cap did not eliminate all later truncation/unchanged outcomes; those valid scores remain included. Formal reviewer acceptance and canonical publication remain pending. No raw data or trajectories are distributed.
 
 ## Predeclared alternatives
 
@@ -122,7 +112,7 @@ schema, representative configs checked via Harbor's print-only
 `--print-config` with a synthetic placeholder, and specialized offline
 tools checked with synthetic fixtures. No job was run.
 
-### Remaining decisions before live experiments
+### Historical decisions before live experiments (initial proposal)
 
 1. Team approves full 94 or fallback 24, whether a targeted 77 diagnostic
    is separate, and the sanity accounting/retry policy.
@@ -195,9 +185,6 @@ those four and the remaining seven original sanity pairs form a nine-pair
 (18-slot) gate, counted in round one rather than added paid runs. Stop on
 any sanity length finish, unchanged starter or invalid telemetry; keep any
 valid scores, and do not change cap or remove a task mid-experiment.
-The preferred 16,384 response cap is within native DeepSeek capability,
-but PPAPI gateway support has not been verified. The first real trial must
-use that cap and the exact served model; do not silently substitute a cap
-or model if the gateway rejects it. No previous 8,192 or 4,096 result is
+The 16,384 cap was verified by successful exact-cap PPAPI requests with the pinned served model during the run. This does not establish the provider's maximum supported cap; no lower-cap substitution was made. No previous 8,192 or 4,096 result is
 pooled with this independent 564-slot protocol. The disabled config
-generator and previous plan remain unchanged. No new results are claimed.
+generator and previous plan remain unchanged. See the final aggregate above.
