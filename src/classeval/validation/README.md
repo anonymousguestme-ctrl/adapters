@@ -176,11 +176,11 @@ and final maintainer acceptance remain pending.
 
 ### December 30 offline review follow-up
 
-[Derived finish-reason diagnostics](parity-log-diagnostics-2026-12-30.json) inspect the original 54 trial logs locally without publishing raw text. All six ClassEval_77 trials retained the starter and ended with a 4,096-output-token length finish, including one Harbor repeat with two length finishes. The other 21 zero-reward trials changed the file and ended with stop, without recorded length or agent-error events. These are actual results under the historical cap, not proof that the other candidates were semantically correct. Only ClassEval_75 varied across trials; the numerical overlap therefore has limited diagnostic sensitivity. A higher-cap rerun on both sides and larger/revised predeclared sample need team authorization. No model calls were made during this follow-up. The immutable HF mirror remains unchanged; corrected one-attempt reproduction templates are [Harbor](parity-harbor-config.yaml) and [original](parity-original-config.yaml).
+[Derived finish-reason diagnostics](parity-log-diagnostics-2026-12-30.json) inspect the original 54 trial logs locally without publishing raw text. All six ClassEval_77 trials retained the starter and ended with a 4,096-output-token length finish, including one Harbor repeat with two length finishes. The other 21 zero-reward trials changed the file and ended with stop, without recorded length or agent-error events. These are actual results under the historical cap, not proof that the other candidates were semantically correct. Only ClassEval_75 varied across trials; the numerical overlap therefore has limited diagnostic sensitivity. At that offline follow-up, the higher-cap rerun and larger sample were still pending; the separate 16,384-cap full94 cohort was subsequently completed, as documented below. No model calls were made during the historical offline review itself. The immutable HF mirror remains unchanged; corrected one-attempt reproduction templates are [Harbor](parity-harbor-config.yaml) and [original](parity-original-config.yaml).
 
-### Proposed supplemental parity (offline preparation only)
+### Historical initial supplemental parity plan (offline preparation)
 
-The [predeclared supplement plan](supplement-plan.json) records all 94 verified tasks and a metadata-only stratified 24-task fallback, the exact 708 potential slot orders and eight-task paired sanity selections. Neither scenario has been run or approved by the team. The larger proposed 8,192-token cap is not enforced by these configs.
+The [predeclared supplement plan](supplement-plan.json) records all 94 verified tasks and a metadata-only stratified 24-task fallback, the exact 708 potential slot orders and eight-task paired sanity selections. The initial 8,192-cap full94 attempt subsequently stopped after 22 valid slots; the 24-task fallback was not run. The independently amended 16,384-cap full94 cohort completed all 564 slots (see below). The disabled initial configs do not enforce a live cap and are not an executed job.
 
 The [disabled template](supplement-config-template.yaml) and [pure materializer](../scripts/prepare_supplement_configs.py) reproduce 564 full / 144 fallback one-attempt slot configs and six distinct logical-run alternatives per scenario. The [offline preflight summary](supplement-preflight-summary.json) records actual local schema/input checks. These are alternative scenarios, not 708 approved experiments. Historical results remain unchanged. See the [supplement guide](supplement-README.md) for reproduction, budget and approvals.
 
@@ -218,6 +218,55 @@ python scripts/compare_full94_derived.py --scores validation/parity-full94-cap16
 - [Reproduction and sanity-gate commands](supplement-README.md)
 
 The canonical Hugging Face parity PR and dataset registration remain pending; the older sanitized personal mirror is not the canonical PR. The official parity target exceeded its file-count limit, and any dataset registration must preserve upstream CC BY-NC 4.0 terms. No raw task/candidate/test/trajectory data is included in this update.
+
+### Additive artifact and replaced-attempt audit (December 31 reviewer follow-up)
+
+The original 564-row derived score table and aggregate remain byte-for-byte
+unchanged. [The additive audit](parity-full94-cap16384-artifact-audit.json)
+links to the frozen score-table SHA-256 and records the actual 564 unique
+opaque UUID trial identifiers plus exact solution and starter SHA-256
+digests. Six solution/starter digest equalities match the six unchanged
+starter flags, all valid zeros. No submitted files, local paths,
+test contents or raw trajectories are included.
+
+The following 14 non-scored, replaced attempts are separately accounted
+(58 HTTP requests total). They are **not** part of the 564-score denominator
+and did not rerun any valid trial:
+
+| Task | Repeat | Side | Attempt | Reason category |
+|---|---:|---|---:|---|
+| ClassEval_53 | 1 | harbor | 1 | Provider authentication HTTP 401 |
+| ClassEval_30 | 1 | harbor | 1 | Provider-open TLS EOF |
+| ClassEval_40 | 1 | harbor | 1 | Provider-read timeout |
+| ClassEval_40 | 1 | harbor | 2 | Provider-read timeout |
+| ClassEval_95 | 1 | original | 1 | Provider-open TLS EOF |
+| ClassEval_90 | 2 | original | 1 | Provider-open TLS EOF |
+| ClassEval_82 | 2 | harbor | 1 | Provider-read timeout |
+| ClassEval_82 | 2 | harbor | 2 | Provider-open TLS EOF |
+| ClassEval_82 | 2 | harbor | 3 | Provider-open TLS EOF |
+| ClassEval_91 | 2 | original | 1 | Provider HTTP 500 |
+| ClassEval_15 | 3 | original | 1 | Local runner/Docker interruption |
+| ClassEval_15 | 3 | original | 2 | Provider-open TLS EOF |
+| ClassEval_15 | 3 | original | 3 | Provider-open TLS EOF |
+| ClassEval_8 | 3 | original | 1 | Provider-open TLS EOF |
+
+The three **scored** agent timeouts are separate valid Harbor results:
+ClassEval_40 repeat 1 (harbor, reward 0); ClassEval_65 repeat 2 (harbor, reward 0); ClassEval_40 repeat 3 (harbor, reward 1). They remain in the 564-score denominator.
+
+Independent arithmetic from the predeclared caveat strata gives 11/156
+passes (7.05%) for the 26 contradictory/under-specified tasks, versus 308/408
+(75.49%) for the other 68. This is a descriptive association, not a causal
+effect or a change to task selection.
+
+From the adapter directory (no model calls):
+
+```sh
+python scripts/check_full94_audit.py --scores validation/parity-full94-cap16384-derived-scores.json --aggregate validation/parity-results-full94-cap16384.json --plan validation/supplement-plan.json --audit validation/parity-full94-cap16384-artifact-audit.json
+```
+
+The checker verifies linkage, unique IDs/hash shape, six hash equalities,
+replaced-attempt totals, scored timeouts and strata. It does not independently
+inspect the private candidate bytes.
 
 ### Follow-up cache hygiene check (no model calls)
 

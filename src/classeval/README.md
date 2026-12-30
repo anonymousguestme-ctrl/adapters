@@ -4,9 +4,12 @@
 
 This adapter emits ClassEval's Python class-generation tasks for Harbor. It pins
 upstream commit `eaeac44d0d5dcd8a95feec50726d66fedc73a98f` and verifies SHA-256
-checksums before using its data or evaluator. This is a local contribution
-prototype: the contribution is listed as working on the bench-pool board;
-local model parity was completed on December 29, 2026; formal maintainer review and registry publication are pending.
+checksums before using its data or evaluator. The independent 94-task,
+16,384-cap parity experiment completed on December 30, 2026 (564 valid
+trials: 56.74% ± 1.55% original, 56.38% ± 1.63% Harbor).
+[Reviewer approval of the adapter, grading and parity result](https://github.com/harbor-index/adapters/pull/129#pullrequestreview-6565638524)
+is recorded; maintainer decisions about the dataset license, canonical
+uploads, original-side launcher and registry publication remain pending.
 
 ## What is ClassEval?
 
@@ -25,8 +28,8 @@ rights. Confirm Harbor's acceptance of that data license before publication.
 - Adapts the holistic class-generation setting only. Upstream incremental and
   compositional generation strategies are outside this adapter's scope.
 - The default `verified` split excludes six documented upstream problem tasks,
-  producing 94 tasks. `--split parity` selects the nine-task parity
-  subset below; no additional tasks are removed from the default split.
+  producing 94 tasks. `--split parity` selects the historical nine-task subset;
+  the full94 comparison uses `--split verified`, with no additional exclusions.
 - Preserves original skeletons, assertions, reference implementations and test
   class lists. Executes the pinned upstream `AutoTest` code for
   five-second test-class timeouts and success classification.
@@ -113,23 +116,10 @@ tasks in a Harbor evaluation.
 
 ## Comparison with Original Benchmark (Parity)
 
-**Completed locally on December 29, 2026.** All 54 valid trials (9 tasks ×
-3 repeats × 2 sides) used OpenCode 1.19.6 and the requested
-`deepseek-v4.1-flash` model, pinned to the provider-reported served ID
-`deepseek-v4-1-flash-261214`. The same independent original-side file-generation
-and Harbor-side settings were used. Formal reviewer acceptance is pending.
-
 | Agent | Model | Metric | Runs per side | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 |-------|-------|--------|---------------|--------------|-----------------------|-----------------------|
-| OpenCode 1.19.6 | DeepSeek V4.1 Flash 1214 | Class-level pass@1 | 3 | 9 | 51.85% ± 3.70% | 48.15% ± 3.70% |
-
-Original run scores: 5/9, 4/9, 5/9. Harbor run scores: 4/9, 4/9, 5/9.
-The ranges overlap (44.44–55.56% on both sides), meeting the numerical
-range-overlap criterion. Paired-run MSE is 0.004115 (fraction scale);
-26/27 task-level paired outcomes agree. This is a small predeclared subset,
-not an equivalence claim for all 94 tasks. **Cap limitation:** all six ClassEval_77 trials ended with an unchanged starter and a length finish at 4,096 output tokens. The other 21 zero-reward trials had changed files and terminal stop finishes, without recorded length finishes. Four tasks passed all six trials (52, 55, 70, 95); four failed all six (12, 77, 90, 94); only task 75 varied. Thus the observed overlap is weak evidence of sensitivity to an adapter-side defect. See [redacted log diagnostics](validation/parity-log-diagnostics-2026-12-30.json). A separate higher-cap full94 cohort was subsequently completed; see below. The historical results above are not pooled with that cohort. See [per-trial score and hash evidence](validation/parity-results-2026-12-29.json)
-and [parity experiment metadata](parity_experiment.json). Dataset/parity
-upload URLs and formal review remain pending. A [temporary public redacted results mirror](https://huggingface.co/datasets/adeleinwonderland/classeval-parity-experiments/tree/65fc3649c5130e40ffd2e547a95b9d9f1df553a8) is available for review; it is not a canonical Hugging Face parity PR. The official repository rejected the submission with HTTP 422 because its file count exceeded the limit.
+| OpenCode 1.19.6 | DeepSeek V4.1 Flash 1214 (16,384 cap) | Class-level pass@1 | 3 | 94 | 56.74% ± 1.55% | 56.38% ± 1.63% |
+| OpenCode 1.19.6 | DeepSeek V4.1 Flash 1214 (historical 4,096 cap) | Class-level pass@1 | 3 | 9 | 51.85% ± 3.70% | 48.15% ± 3.70% |
 
 ### Independent full94 higher-cap supplement (2026-12-30)
 
@@ -142,7 +132,7 @@ The independent full94 cohort contains **564 valid trials** (94 tasks × 3 repea
 | 3 | 56/94 | 54/94 |
 | Mean ± sample SEM | 56.74% ± 1.55% | 56.38% ± 1.63% |
 
-Run-score ranges overlap: original 54.26%–59.57%, Harbor 53.19%–58.51%. Paired-run MSE is 0.00033952 (fraction scale); paired task-repeat agreement is 257/282. This is descriptive numerical evidence, **not a formal equivalence claim or reviewer acceptance**.
+Run-score ranges overlap: original 54.26%–59.57%, Harbor 53.19%–58.51%. Paired-run MSE is 0.00033952 (fraction scale); paired task-repeat agreement is 257/282. This is descriptive numerical evidence, **not a formal equivalence claim**.
 
 ClassEval_53 and ClassEval_77 were first under the amended frozen order; all four pilot slots and all 18 sanity slots passed strict unchanged-starter and finish checks. They count toward the 564, not as extra scored trials. Across the completed cohort, 6 unchanged-starter trials, 4 trials with any length finish, and 0 missing terminal reasons were recorded. Valid post-sanity scores are retained regardless of candidate outcome. ClassEval_53 scored 0/3 on each side, with all six files changed and no length finish. ClassEval_77 scored 3/3 original and 1/3 Harbor; all original files changed with no length finish, while one later Harbor trial retained its starter at a 16,384-token length finish. Thus the initial cap pilot passed on both sides, but the higher cap did not eliminate all later truncation/unchanged outcomes; those valid scores remain included. See per-task diagnostics and the SHA-256-linked derived score table, which contain no raw candidates or trajectories.
 
@@ -152,6 +142,8 @@ Fresh [Oracle evidence](validation/oracle-94-2026-12-30.json) verifies all 94 re
 
 - [Aggregate, diagnostics and request accounting](validation/parity-results-full94-cap16384.json)
 - [Derived score/finish table, 564 rows](validation/parity-full94-cap16384-derived-scores.json)
+- [Additive artifact-hash and invalid-attempt audit](validation/parity-full94-cap16384-artifact-audit.json)
+- [Exploratory discordance analysis and 50 reciprocal saved-file replays](validation/discordance-analysis-full94-cap16384.md)
 
 From the adapter directory, independently recompute the aggregate arithmetic and scored finish counts (no Harbor or model call):
 
@@ -162,6 +154,22 @@ python scripts/compare_full94_derived.py --scores validation/parity-full94-cap16
 - [Reproduction and sanity-gate commands](validation/supplement-README.md)
 
 The canonical Hugging Face parity PR and dataset registration remain pending; the older sanitized personal mirror is not the canonical PR. The official parity target exceeded its file-count limit, and any dataset registration must preserve upstream CC BY-NC 4.0 terms. No raw task/candidate/test/trajectory data is included in this update.
+
+### Historical 4,096-cap nine-task comparison (2026-12-29)
+
+Completed locally on December 29, 2026. All 54 valid trials (9 tasks ×
+3 repeats × 2 sides) used OpenCode 1.19.6 and the requested
+`deepseek-v4.1-flash` model, pinned to the provider-reported served ID
+`deepseek-v4-1-flash-261214`. The same independent original-side file-generation
+and Harbor-side settings were used. This historical cohort is reported separately.
+
+Original run scores: 5/9, 4/9, 5/9. Harbor run scores: 4/9, 4/9, 5/9.
+The ranges overlap (44.44–55.56% on both sides), meeting the numerical
+range-overlap criterion. Paired-run MSE is 0.004115 (fraction scale);
+26/27 task-level paired outcomes agree. This is a small predeclared subset,
+not an equivalence claim for all 94 tasks. **Cap limitation:** all six ClassEval_77 trials ended with an unchanged starter and a length finish at 4,096 output tokens. The other 21 zero-reward trials had changed files and terminal stop finishes, without recorded length finishes. Four tasks passed all six trials (52, 55, 70, 95); four failed all six (12, 77, 90, 94); only task 75 varied. Thus the observed overlap is weak evidence of sensitivity to an adapter-side defect. See [redacted log diagnostics](validation/parity-log-diagnostics-2026-12-30.json). The separate higher-cap full94 cohort is reported above. The historical results are not pooled with that cohort. See [per-trial score and hash evidence](validation/parity-results-2026-12-29.json)
+and [parity experiment metadata](parity_experiment.json). Dataset/parity
+canonical upload URLs remain pending. A [temporary public redacted results mirror](https://huggingface.co/datasets/adeleinwonderland/classeval-parity-experiments/tree/65fc3649c5130e40ffd2e547a95b9d9f1df553a8) is available for review; it is not a canonical Hugging Face parity PR. The official repository rejected the submission with HTTP 422 because its file count exceeded the limit.
 
 Original scoring reproduction uses the pinned upstream
 `classeval_evaluation/test_pipeline.py`. The file verifier uses the same upstream assertions and success criteria,
@@ -435,6 +443,15 @@ Nine additional tasks were flagged as under-specified rather than directly
 contradictory: 18, 39, 44, 46, 57, 67, 81, 82, 96. Task 40 also has a
 documented example/test discrepancy. Independent reproduction details:
 [review of 9b75706](https://github.com/harbor-index/adapters/pull/129#pullrequestreview-6492189480).
+In the completed 16,384-cap full94 cohort, the 26 tasks predeclared as
+contradictory or under-specified in the supplement plan passed in **11/156
+valid trials (7.05%)**, versus **308/408 (75.49%)** on the other 68 tasks.
+Original/Harbor counts are 6/78 and 5/78 on the flagged tasks, and 154/204
+on each side for the other tasks. These are descriptive difficulty
+strata, not causal estimates of the effect of prompt ambiguity. The 94-task
+split, scoring rule and all valid results remain unchanged; see the
+[additive audit](validation/parity-full94-cap16384-artifact-audit.json).
+
 Task 35's EightPuzzleTestSolve is sensitive to CPU speed; preserve the
 upstream five-second limit, record timeout class names, and run Oracle on
 the intended parity machine before model experiments.
