@@ -1,11 +1,16 @@
-# Proposed supplemental ClassEval parity: offline preparation only
+# Supplemental ClassEval parity: initial offline plan and review status
 
-**Not run; team scope approval pending.** This is a reviewable proposal and
-disabled configuration package, not new model results. The previously
-completed 54 valid model trials and 94/94 Oracle evidence are unchanged.
-No supplemental inference, API calls, provider credits, or Harbor jobs have
-been started. Neither benchmark task bodies nor candidate code, traces,
-credentials, or private machine paths are published here.
+**Initial plan preserved; supplemental experiment is pending.** The
+generation plan and disabled templates below remain the original proposal,
+not final parity results. The previously completed 54 valid model trials and
+94/94 Oracle evidence are unchanged. A later review requires strict
+length/unchanged-starter checks before further inference. In-progress
+supplement diagnostics remain local; no incomplete model score is presented
+as final parity. The original seeded order is preserved; any revised cap or
+prioritization of the ClassEval_77 pair requires an explicit recorded
+protocol amendment before further inference. Neither benchmark task bodies
+nor candidate code, traces, credentials, or private machine paths are
+published here.
 
 ## Predeclared alternatives
 
@@ -85,12 +90,23 @@ primary task inputs. Original workspaces contain no reference/tests; the
 Harbor verifier is separate. Keep benchmark data local and retain its
 CC BY-NC 4.0 license; no registry redistribution is authorized here.
 
-For reproduction after approval, derive these two independent input sets
-from the pinned upstream revision and adapter base commit in the plan,
-using the same template and original-side staging rules described in the
-adapter README. Use the exact task ID lists in the plan, not the historical
-nine-task parity helper unchanged. Verify hashes and no hidden source in
-agent-visible inputs before launch. The original offline Docker scorer
+For reproduction, the full94 preparation scripts now support the exact
+verified split (the historical nine-task default remains unchanged). From
+the adapter directory, use an authenticated local copy of the pinned upstream
+and the exact already-verified OpenCode binary described in the adapter README:
+
+```sh
+python scripts/prepare_parity.py --split verified --agent-only-bridge \
+  --upstream-dir /path/to/ClassEval --output /path/to/new-full94-inputs
+python scripts/prepare_pinned_opencode.py \
+  --bridge-dir /path/to/new-full94-inputs --binary /path/to/verified/opencode
+```
+
+Both commands are offline when the upstream and binary are locally supplied.
+The complete 94 sets reproduced the actual run's 752 relative path digests
+per side (including task.toml, starter, prompt, Dockerfile, binary and
+dependencies; 1,504 side comparisons, no mismatches). Verify hashes and no
+hidden source in agent-visible inputs before launch. The original offline Docker scorer
 accepts explicit `--task-ids`; use each generated tool's exact-selection
 list and assemble three independent, complete logical job directories per
 side from validated slot results. Never mix historic or canceled results
@@ -142,3 +158,27 @@ charge and duration may differ materially under the proposed 8,192 cap.
 Official publication and license-compatible dataset registration remain
 separate unresolved steps; this plan does not change either canonical PR
 field or historical results.
+
+
+## Review-required sanity diagnostics
+
+Use the same content-free checker for original and Harbor jobs, with their
+respective verified byte-identical starter and the actual relay cap:
+
+```sh
+python scripts/diagnose_parity_trial.py --trial-dir /path/to/trial \
+  --starter /path/to/staged/environment/solution.py --side original \
+  --response-cap 8192 --require-sanity-pass
+```
+
+Run equivalently with `--side harbor`. The checker validates artifact
+transfer and records the byte-comparison bool `unchanged_starter`, all length
+finish counts, terminal finish reason and output counts, without producing
+raw source or trajectories. Use the gate on the targeted round-one ClassEval_77
+pair and all sanity slots before continuing; a length event, unchanged file,
+missing telemetry, or terminal reason other than stop blocks new inference,
+not the existing candidate's benchmark score. Valid scored failures remain in
+the historical ledger. If the cap changes, that is a separate experiment
+with consistent settings on both sides; report old 8,192-cap partial scores
+separately. Any higher cap must be verified with the actual provider gateway;
+native model documentation alone does not establish its gateway limit.

@@ -19,6 +19,8 @@ def main():
     parser.add_argument("--upstream-dir", type=Path)
     parser.add_argument("--output", type=Path, required=True,
                         help="New directory; never overwrites prior results")
+    parser.add_argument("--split", choices=("parity", "verified"), default="parity",
+                        help="Historical nine-task parity or all 94 verified tasks")
     parser.add_argument("--agent-only-bridge", action="store_true",
                         help="Draft Scenario 2 launcher using Harbor solely to run the same agent; "
                              "requires maintainer approval before any model calls")
@@ -29,13 +31,15 @@ def main():
     template = Path(__file__).resolve().parents[1] / "src/classeval/task-template"
     harbor = output / "harbor"
     original = output / "original"
-    ClassEvalAdapter(harbor, upstream_dir=upstream, split="parity").run()
-    rows = json.loads((upstream / "data/ClassEval_data.json").read_text(encoding="utf-8"))
+    adapter = ClassEvalAdapter(harbor, upstream_dir=upstream, split=args.split)
+    rows = adapter.selected_rows()
+    expected_ids = {row["task_id"] for row in rows}
+    if (args.split == "parity" and expected_ids != PARITY_IDS) or (args.split == "verified" and len(expected_ids) != 94):
+        raise ValueError("Unexpected exact upstream task selection")
+    adapter.run()
 
     records = []
     for row in sorted(rows, key=lambda r: int(r["task_id"].split("_")[-1])):
-        if row["task_id"] not in PARITY_IDS:
-            continue
         name = row["task_id"].lower().replace("_", "-")
         destination = original / name
         destination.mkdir(parents=True)
@@ -65,15 +69,20 @@ def main():
                       .replace("{{task_name}}", f"fudanselab/{name}")
                       .replace("{{authors}}", ", ".join("{ name = " + json.dumps(a) + " }" for a in AUTHORS)))
             (bridge / "task.toml").write_text(config, encoding="utf-8")
+            a, b = digest(bridge / "task.toml"), digest(harbor / name / "task.toml")
+            if a != b:
+                raise ValueError(f"Original/Harbor agent config mismatch: {name}")
+            agent_hashes["task.toml"] = a
             # No verifier/tests/reference is included; use --disable-verification
             # and collect the independent solution artifact, then score from
             # authentic upstream JSON, not a generated Harbor task.
         records.append({"task_id": row["task_id"], "agent_input_sha256": agent_hashes})
-    if {r["task_id"] for r in records} != PARITY_IDS:
+    if {r["task_id"] for r in records} != expected_ids:
         raise RuntimeError("Incomplete original or Harbor task set")
     manifest = {
         "kind": "draft-parity-input-preflight",
         "upstream_revision": REVISION,
+        "task_split": args.split,
         "model_inference": False,
         "planned_runs_per_side": 3,
         "planned_attempts": len(records) * 6,
