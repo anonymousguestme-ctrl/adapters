@@ -32,8 +32,8 @@
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "Actual provider charge unavailable; conservative token/request accounting in validation/parity-results-full94-cap16384.json.",
-        "notes": "Independent full94 higher-cap parity cohort completed locally; observed run-score ranges overlap (descriptive, not formal equivalence); review and canonical dataset/parity uploads remain pending. Six upstream-problem tasks excluded; full diagnostic split generates 100. Known caveats retained. Original 4,096-cap and stopped 8,192-cap cohorts separate."
+        "parity_costs": null,
+        "notes": "Independent full94 higher-cap parity cohort completed locally; observed run-score ranges overlap (descriptive, not formal equivalence); review and canonical dataset/parity uploads remain pending. Six upstream-problem tasks excluded; full diagnostic split generates 100. Known caveats retained. Original 4,096-cap and stopped 8,192-cap cohorts separate. Actual provider charge unavailable; conservative token/request accounting in validation/parity-results-full94-cap16384.json."
       }
     ]
   }
